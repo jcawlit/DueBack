@@ -71,7 +71,17 @@ function LibraryBootstrap() {
     void useUi.getState().loadPreferences();
     // Before the screens draw. A Pro listener should not watch their own
     // features appear a frame late; see `src/store/pro.ts`.
-    void usePro.getState().load();
+    /*
+     * The cache first, then Play. Both write the entitlement and the cached
+     * answer has to be in place before the store's can replace it — and
+     * `openStore` is also what installs the purchase listeners, which is why
+     * it runs at launch and not when the upgrade sheet opens. A purchase can
+     * arrive on a launch that asked for nothing.
+     */
+    void usePro
+      .getState()
+      .load()
+      .then(() => usePro.getState().openStore());
     void useTheme.getState().load();
     void useBackup.getState().load();
     // Rows left open by a kill are cleared here rather than left to skew

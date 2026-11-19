@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isRemote } from '@/data/types';
@@ -19,8 +19,8 @@ import { color, font, radius, space, TOUCH } from '@/theme/tokens';
 import { useTheme } from '@/store/theme';
 import { THEMES } from '@/theme/palettes';
 import { ProTag } from '@/components/ProTag';
-import { canUseTheme, FREE } from '@/lib/pro';
-import { BILLING_WIRED, usePro } from '@/store/pro';
+import { canUseTheme } from '@/lib/pro';
+import { UNLOCK_AVAILABLE, usePro } from '@/store/pro';
 import { useMiniPlayerInset } from '@/components/MiniPlayer';
 import { ChevronLeft } from '@/components/icons';
 import { ScanProgressBar } from '@/components/FirstRun';
@@ -98,7 +98,8 @@ export default function SettingsScreen() {
   const entitlement = usePro((s) => s.entitlement);
   const pro = entitlement.pro;
   const openProSheet = usePro((s) => s.openSheet);
-  const setEntitlement = usePro((s) => s.set);
+  const redeem = usePro((s) => s.redeem);
+  const relock = usePro((s) => s.relock);
   const setTheme = useTheme((s) => s.setTheme);
   const insets = useSafeAreaInsets();
   const miniPlayerInset = useMiniPlayerInset();
@@ -134,6 +135,18 @@ export default function SettingsScreen() {
 
   const [editingBudget, setEditingBudget] = useState(false);
   const [contacting, setContacting] = useState(false);
+  /*
+   * The unlock field, and whether it has just been refused.
+   *
+   * Hidden until the heading is held down. Not a secret worth keeping from
+   * anybody technical — see `UNLOCK_CODE` — but a visible "unlock
+   * code" box invites every passer-by to guess at it, and a box nobody can
+   * see is one nobody tries. The instruction Google's reviewer is given says
+   * to hold the heading.
+   */
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlockCode, setUnlockCode] = useState('');
+  const [unlockRefused, setUnlockRefused] = useState(false);
   /*
    * Free space, read when the sheet opens rather than on every render.
    *
@@ -318,9 +331,27 @@ export default function SettingsScreen() {
         </Text>
 
         <View style={{ gap: space.sm }}>
-          <Text style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.faint }}>
-            DUE BACK PRO
-          </Text>
+          <Pressable
+            onLongPress={() => {
+              if (!UNLOCK_AVAILABLE || pro) return;
+              setUnlockRefused(false);
+              setUnlocking(true);
+            }}
+            delayLongPress={1200}
+            /*
+             * Deliberately not announced to a screen reader as an action.
+             * It is not one for anybody but a reviewer holding a written
+             * instruction, and a heading that offers to do something is a
+             * worse heading for everybody else.
+             */
+            accessibilityRole="header"
+          >
+            <Text
+              style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.faint }}
+            >
+              DUE BACK PRO
+            </Text>
+          </Pressable>
           {/*
             A way in that is not a locked control. Somebody who has already
             decided to pay should not have to go and find something they
@@ -339,6 +370,64 @@ export default function SettingsScreen() {
             onPress={pro ? undefined : () => openProSheet('settings')}
             tone={pro ? 'normal' : 'accent'}
           />
+          {/*
+            The way back out of a grant.
+
+            Only ever removes access, which is what makes it safe to leave in
+            a release build where the old entitlement switch could not stay:
+            the switch gave Pro away, and this only hands it back. It is how
+            the free app gets looked at on a phone that has Pro, and the
+            `granted` test is what keeps it away from somebody who paid —
+            they have nothing to gain from a button that takes it off them.
+          */}
+          {pro && entitlement.source === 'granted' ? (
+            <Row
+              label="Return to the free app"
+              detail="Drops the unlock, so the locked states can be seen. The code puts it back."
+              onPress={() => void relock()}
+            />
+          ) : null}
+          {unlocking && !pro ? (
+            <View style={{ gap: space.xs }}>
+              <TextInput
+                value={unlockCode}
+                onChangeText={(next) => {
+                  setUnlockCode(next);
+                  setUnlockRefused(false);
+                }}
+                onSubmitEditing={() => {
+                  void redeem(unlockCode).then((ok) => {
+                    if (ok) {
+                      setUnlocking(false);
+                      setUnlockCode('');
+                      return;
+                    }
+                    setUnlockRefused(true);
+                  });
+                }}
+                placeholder="Unlock code"
+                placeholderTextColor={color.faint}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+                returnKeyType="go"
+                accessibilityLabel="Pro unlock code"
+                style={{
+                  minHeight: TOUCH,
+                  paddingHorizontal: space.md,
+                  borderRadius: radius.button,
+                  borderWidth: 1,
+                  borderColor: unlockRefused ? color.accent : color.border,
+                  fontFamily: font.mono,
+                  fontSize: 14,
+                  color: color.paper,
+                }}
+              />
+              <Text style={{ fontFamily: font.sans, fontSize: 12, color: color.faint }}>
+                {unlockRefused ? 'That is not the code.' : 'For review access.'}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={{ gap: space.sm }}>
@@ -618,29 +707,6 @@ export default function SettingsScreen() {
             detail="Every book, its parts, timings and warnings"
             onPress={() => router.push('/dev/metadata')}
           />
-          {/*
-            Gone the moment there is anything to buy — see `BILLING_WIRED`.
-            Not gated on `__DEV__`, which would hide it from the release APKs
-            this app is actually tested with, and which is the one place it
-            needs to be. Until a store exists everybody has everything anyway,
-            so a switch that takes it away changes nothing that matters; after
-            that, it does not exist.
-          */}
-          {!BILLING_WIRED ? (
-            <Row
-              label={pro ? "Dev: drop to the free app" : "Dev: turn Pro on"}
-              detail={
-                `Entitlement is "${entitlement.source}". ` +
-                'Only in a development build, so the locked states can be seen.'
-              }
-              tone="accent"
-              onPress={() =>
-                void setEntitlement(
-                  pro ? FREE : { pro: true, source: 'granted' },
-                )
-              }
-            />
-          ) : null}
         </View>
       </ScrollView>
 

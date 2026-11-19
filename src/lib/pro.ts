@@ -74,6 +74,27 @@ export const FREE: Entitlement = { pro: false, source: 'none' };
  */
 export const PRE_LAUNCH: Entitlement = { pro: true, source: 'granted' };
 
+/**
+ * What Google Play owning the product means.
+ *
+ * Distinct from `PRE_LAUNCH` only in `source`, and the difference is not
+ * cosmetic: a grant survives Play saying "this account does not own it",
+ * and a purchase is the only thing that can be revoked that way. See
+ * `nextEntitlement`.
+ */
+export const PURCHASED: Entitlement = { pro: true, source: 'purchased' };
+
+/**
+ * Pro given rather than sold.
+ *
+ * The same state as `PRE_LAUNCH` and deliberately a separate name: one is
+ * what every install had before there was a price, the other is a decision
+ * somebody made afterwards. A reviewer who has to see the paid screens, a
+ * tester, a refund honoured by hand. `nextEntitlement` protects both from
+ * Play's answer, so the shared value is the point rather than an accident.
+ */
+export const GRANTED: Entitlement = PRE_LAUNCH;
+
 /* ------------------------------------------------------------------ *
  * Free, and staying that way. Written as functions rather than left
  * implicit so that the promises above are greppable, and so that a future
@@ -221,4 +242,57 @@ export function effectiveBudgetGB(e: Entitlement, storedGB: number): number {
  */
 export function isPro(e: Entitlement): boolean {
   return e.pro;
+}
+
+/* ------------------------------------------------------------------ *
+ * What the store said, and what to believe
+ * ------------------------------------------------------------------ */
+
+/**
+ * What asking Google Play produced.
+ *
+ * Three cases, because there are three — and collapsing the third into the
+ * second is the bug this type exists to make unwriteable. "Play says you do
+ * not own it" and "Play could not be reached" arrive at the same place in
+ * the code and mean opposite things.
+ */
+export type StoreAnswer =
+  /** Play confirmed a finished purchase of the product. */
+  | { kind: 'owns' }
+  /** Play answered, and this account does not own it. */
+  | { kind: 'does-not-own' }
+  /** No answer: offline, a dead billing client, a thrown query. */
+  | { kind: 'unreachable'; why: string };
+
+/**
+ * The entitlement to hold after the store has been asked.
+ *
+ * This is the rule the comment at the top of `src/store/pro.ts` describes,
+ * written down where it can be tested instead of trusted.
+ *
+ * Two of the three cases are the interesting ones:
+ *
+ * **Unreachable changes nothing.** An audiobook is listened to on a plane,
+ * on the underground, in a basement, and in a country where somebody turned
+ * data off to avoid roaming. A phone that cannot reach Play does not know
+ * that a purchase is absent — it knows nothing at all, and those are
+ * different. Treating silence as "not paid" would take the app away from
+ * somebody who bought it, at the exact moment they can do nothing about it.
+ *
+ * **A grant outlives a denial.** Play will always say `does-not-own` to
+ * somebody who was given Pro rather than charged for it — the reviewer
+ * Google sends, a tester, whoever had the app before it had a price. If a
+ * denial cleared grants, every one of them would lose Pro on the first
+ * launch that reached the network. A grant is removed deliberately or not
+ * at all.
+ */
+export function nextEntitlement(current: Entitlement, answer: StoreAnswer): Entitlement {
+  switch (answer.kind) {
+    case 'owns':
+      return PURCHASED;
+    case 'does-not-own':
+      return current.source === 'granted' ? current : FREE;
+    case 'unreachable':
+      return current;
+  }
 }

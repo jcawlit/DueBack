@@ -323,26 +323,52 @@ account gets locked.
 Three things that are deliberately wrong right now and must be right before a
 build reaches anybody who is not the author.
 
-1. **`BILLING_WIRED` is `false`** (`src/store/pro.ts`). While it is, three
-   things are true on purpose: everybody is granted Pro, the buy button says
-   there is nothing to buy, and Settings carries a switch that drops the app to
-   the free tier so the locked states can be seen. Flipping it in the same
-   change that wires `expo-iap` fixes all three at once — and the switch
-   disappears from release builds, which is the point.
+1. **The unlock code must be set, and must not be the placeholder.**
+   `EXPO_PUBLIC_PRO_UNLOCK_CODE` in `.env.local` — see `.env.example`. It is
+   how Google's reviewer reaches the paid screens, and the Play Console
+   "Sign-in details" form is answered **Yes** because a one-time product
+   counts as restricted content. A build made without the variable has no
+   unlock at all, which is correct for production and a rejection for review.
 
-   **Order matters.** Internal testing *needs* it false: billing cannot be
-   tested until a build is on a Play track, and that build is uploaded before
-   there is anything to buy. False on the internal track is correct. False in
-   production is a free app with a switch in it.
+   The instruction given to Google is: Settings — hold the **DUE BACK PRO**
+   heading for about a second — type the code. There is no account to sign
+   into, so this is the only access path that exists.
 
 2. **The release APK is signed with the local debug fallback.** Play needs an
    upload key, and the keystore and its passwords need keeping somewhere they
    will not be lost.
 
-3. **The package name changed to `com.dueback.audiobooks`** on 19 November
-   2026, and that is now permanent. `com.dueback.app` turned out to belong to
-   a published receipt-scanner also called DueBack, so Play would have refused
-   the upload. Anything still naming the old id is stale.
+\1
+### Billing is written and has never run
+
+Wired on 19 November 2026: `expo-iap` 6.5.1, product `due_back_pro`,
+`BILLING_WIRED` now `true`. **Not one line of it has executed.** Google
+refuses billing to an app it did not install, so a release APK copied over the
+network gets a connected billing client and an empty product list. The first
+real exercise is a build downloaded from a Play testing track by a licensed
+tester account.
+
+What that first run has to prove, in order:
+
+1. The Pro sheet shows Play's own price rather than the `$6.99` fallback. The
+   fallback showing means `fetchProducts` found nothing — the product is not
+   active, or the build is not the one Play has.
+2. A test purchase completes and Pro turns on without a restart.
+3. Pro is still on after force-stopping and relaunching. This is the
+   acknowledgement working; if it silently did not, Google refunds the
+   purchase about three days later and takes Pro with it.
+4. "Already bought it?" on a second install restores without paying again.
+5. Aeroplane mode, force-stop, relaunch: Pro stays on. The rule is tested in
+   `tests/billing-rules.test.ts` but the thing being trusted on the phone is
+   that `getAvailablePurchases` throwing reaches `couldNotAsk` and not a
+   downgrade.
+6. The unlock code grants Pro, and "Return to the free app" takes it away.
+
+The decisions were pulled out into pure functions precisely because none of
+the above can be tested here: `nextEntitlement` in `src/lib/pro.ts` and
+`src/lib/billing-rules.ts`, both covered by `tests/billing-rules.test.ts` and
+both mutation-checked. What is left untested is the plumbing in
+`src/lib/billing.ts`, which is deliberately thin for that reason.
 ## Known, and deliberately not fixed
 
 Do not report these as findings. Report them as findings only with new

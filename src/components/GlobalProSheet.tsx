@@ -8,10 +8,11 @@
  */
 
 import { ProSheet } from './ProSheet';
-import { PRO_PRICE_FALLBACK, usePro } from '@/store/pro';
+import { usePro } from '@/store/pro';
 
 export function GlobalProSheet() {
   const open = usePro((s) => s.sheetOpen);
+  const price = usePro((s) => s.price);
   const buying = usePro((s) => s.buying);
   const unavailableReason = usePro((s) => s.unavailableReason);
   const closeSheet = usePro((s) => s.closeSheet);
@@ -21,9 +22,14 @@ export function GlobalProSheet() {
   return (
     <ProSheet
       visible={open}
-      // Replaced by the localised, currency-correct string Google Play hands
-      // back, once there is a Play to ask.
-      price={PRO_PRICE_FALLBACK}
+      /*
+       * Play's own string where Play has been reachable, and the fallback
+       * until then. Never assembled from a number here: `displayPrice`
+       * arrives already formatted for the account's country, and a
+       * hardcoded dollar amount shown to somebody paying in euros is a
+       * broken promise about how much they are about to be charged.
+       */
+      price={price}
       unavailableReason={unavailableReason}
       busy={buying}
       onBuy={() => void buy()}

@@ -2233,3 +2233,113 @@ Consequences worth knowing:
 
 *`src/lib/library/tray.ts`, `src/components/CheckedOutTray.tsx`,
 `src/app/index.tsx`, `tests/tray-scope.test.ts`*
+
+## Google Play billing
+
+### Billing cannot be tested from a sideloaded build (2026-11-19)
+
+Google refuses billing to an app it did not install. A release APK copied onto
+the phone over the network — which is how this app is developed — gets
+`initConnection` succeeding and then an empty product list, because Play has
+no record of that binary. The first real exercise of any billing code is a
+build downloaded from a Play testing track by an account added as a licensed
+tester.
+
+Plan for it: nothing in `src/lib/billing.ts` has ever run, which is why every
+decision that can cost somebody money was pulled out into pure functions that
+can be tested here.
+
+*`src/lib/billing.ts`, `docs/STATE.md`*
+
+### A pending purchase is not a purchase (2026-11-19)
+
+Play supports payment methods that settle later — cash at a convenience
+store, bank transfer, a card the bank wants to confirm — and reports the
+purchase as `pending` for hours or days meanwhile. Treating that as paid hands
+the app to anybody willing to start a cash payment and never finish it. Only
+`purchaseState === 'purchased'` is money that exists.
+
+The purchase listener therefore stays installed for the life of the process
+rather than being attached around the buy button: a settled payment arrives on
+a launch days later that asked for nothing.
+
+*`src/lib/billing-rules.ts` (`ownsPro`), `src/store/pro.ts`*
+
+### An unacknowledged purchase is refunded after three days (2026-11-19)
+
+Google takes the money back out of the buyer's account and revokes the
+entitlement with it, days after the sale, for no reason the buyer can see.
+
+So `finishTransaction` runs *before* the entitlement is written: a failed write
+is retried next launch, a missed acknowledgement cannot be.
+`getAvailablePurchases` is also swept for unacknowledged purchases on every
+launch, because a purchase made on another device arrives with its own clock
+already running. Absent and `null` both count as unacknowledged —
+acknowledging twice is harmless, missing it once costs the sale.
+
+*`src/lib/billing-rules.ts` (`needsAcknowledgement`), `src/lib/billing.ts`*
+
+### "Offline" and "not paid" are different answers (2026-11-19)
+
+They arrive at the same place in the code and mean opposite things. A phone
+that cannot reach Play does not know a purchase is absent; it knows nothing.
+Collapsing the two takes the app away from somebody who bought it at the exact
+moment they can do nothing about it — on a plane, on the underground, in a
+basement, in a country where data is off to avoid roaming.
+
+The `StoreAnswer` union exists to make that collapse unwriteable: `owns`,
+`does-not-own` and `unreachable`, never a boolean. `unreachable` changes
+nothing at all.
+
+*`src/lib/pro.ts` (`StoreAnswer`, `nextEntitlement`), `tests/billing-rules.test.ts`*
+
+### A denial must not clear a grant (2026-11-19)
+
+Play says `does-not-own` to everybody who was given Pro rather than charged
+for it: the reviewer Google sends, a tester, anybody holding the unlock code.
+If a denial cleared grants they would all lose Pro on the first launch that
+reached the network — the reviewer included, on review day.
+
+A grant is removed deliberately or not at all. `nextEntitlement` is the only
+place that can, and `relock` in Settings is the only caller.
+
+*`src/lib/pro.ts` (`GRANTED`, `nextEntitlement`)*
+
+### Google review needs a way past the paywall (2026-11-19)
+
+A one-time product counts as restricted content on the Play Console
+"Sign-in details" form, so it is answered **Yes**, and reviewers will not buy
+the app themselves. With no account system in this app the only access path is
+an unlock code: Settings, hold the **DUE BACK PRO** heading, type it.
+
+`EXPO_PUBLIC_PRO_UNLOCK_CODE`, held in `.env.local` rather than the source
+because this repository is public — a code committed here is a code anybody
+can read on GitHub without downloading anything. Not security: any
+client-side unlock can be pulled out of an APK, and an MIT-licensed app can be
+rebuilt without the check. Unset means no unlock exists at all, which is right
+for production and a rejection for review.
+
+*`.env.example`, `src/store/pro.ts`, `src/app/settings.tsx`*
+
+### `expo-iap` needs Kotlin 2.1.20 on Expo SDK 57 (2026-11-19)
+
+Not a preference: its Android artifacts cannot be consumed by the Kotlin
+version SDK 57 defaults to. Set through `expo-build-properties` in `app.json`.
+Play Billing comes from the library at 9.1.0 and must not be pinned
+separately.
+
+Adding the package needs `npx expo prebuild --platform android --clean`.
+`npm run apk` only runs Gradle, so without the prebuild it cheerfully builds
+the previous native project and the new module is simply absent.
+
+*`app.json`, `scripts/build-apk.ts`*
+
+### A test loading production code may now reach `expo-iap` (2026-11-19)
+
+Its internal imports carry no file extensions, which Node cannot resolve, so
+a suite that uses `registerHooks` to load real modules has to stub the package
+even when billing is irrelevant to what it tests. The entitlement store is
+reachable from more of the app than it looks — the sound integration test
+got there through the library store.
+
+*`tests/sound-integration.test.ts`*

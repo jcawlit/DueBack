@@ -55,6 +55,22 @@ const hooks = registerHooks({ resolve(specifier, context, next) {
   if (specifier === 'expo-audio') return mock(`export const createAudioPlayer = () => globalThis.soundTestPlayer;
     export const clearAllPreloadedSources = async () => {}; export const preload = async () => {};
     export const setAudioModeAsync = async () => {};`);
+  /*
+   * Billing, which this test has no interest in and cannot avoid: the sound
+   * code reaches the entitlement store, which reaches `expo-iap`, whose own
+   * extensionless internal imports Node cannot resolve. Inert on purpose -
+   * nothing here should ever ask the store anything, and a stub that throws
+   * would be a worse way to find that out than one that answers nothing.
+   */
+  if (specifier === 'expo-iap') return mock(`export const initConnection = async () => true;
+    export const endConnection = async () => {};
+    export const fetchProducts = async () => [];
+    export const getAvailablePurchases = async () => [];
+    export const requestPurchase = async () => {};
+    export const finishTransaction = async () => {};
+    export const isUserCancelledError = () => false;
+    export const purchaseUpdatedListener = () => ({ remove() {} });
+    export const purchaseErrorListener = () => ({ remove() {} });`);
   if (specifier.startsWith('@/')) return { url: pathToFileURL(path.resolve('src', specifier.slice(2) + '.ts')).href, shortCircuit: true };
   if (specifier.startsWith('.') && context.parentURL?.startsWith('file:') && !path.extname(specifier)) {
     for (const suffix of ['.ts', '/index.ts']) {
