@@ -4,7 +4,8 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isRemote } from '@/data/types';
@@ -30,6 +31,15 @@ import { ContactSheet } from '@/components/ContactSheet';
 import { availableBytes } from '@/lib/files/copy';
 import { useSources } from '@/store/sources';
 
+/** Public GitHub Pages URL for docs/PRIVACY.md, also cited on the Play Store listing. */
+const PRIVACY_POLICY_URL = 'https://jcawlit.github.io/DueBack/PRIVACY';
+
+/** Hold duration for the hidden Pro review-unlock input. */
+const UNLOCK_HOLD_MS = 5000;
+
+/** Finger drift tolerance during a 5-second hold inside a ScrollView. */
+const UNLOCK_PRESS_RETENTION = { top: 24, bottom: 24, left: 24, right: 24 };
+
 /** "3 notes", "1 character" — the plural done once. */
 function countLabel(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -39,19 +49,27 @@ function Row({
   label,
   detail,
   onPress,
+  onLongPress,
+  delayLongPress,
   tone = 'normal',
   disabled,
 }: {
   label: string;
   detail?: string;
   onPress?: () => void;
+  onLongPress?: () => void;
+  delayLongPress?: number;
   tone?: 'normal' | 'accent';
   disabled?: boolean;
 }) {
+  const interactive = !!(onPress || onLongPress);
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled || !onPress}
+      onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
+      pressRetentionOffset={onLongPress ? UNLOCK_PRESS_RETENTION : undefined}
+      disabled={disabled || !interactive}
       accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => ({
         minHeight: TOUCH + 10,
@@ -61,7 +79,7 @@ function Row({
         borderRadius: radius.button,
         borderWidth: 1,
         borderColor: tone === 'accent' ? color.accent : color.line,
-        backgroundColor: pressed && onPress ? color.panel : 'transparent',
+        backgroundColor: pressed && interactive ? color.panel : 'transparent',
         opacity: disabled ? 0.5 : 1,
         gap: 3,
       })}
@@ -337,7 +355,17 @@ export default function SettingsScreen() {
               setUnlockRefused(false);
               setUnlocking(true);
             }}
-            delayLongPress={1200}
+            /*
+             * Five seconds, which is far longer than any gesture anybody
+             * makes by accident. Both the heading (with generous hitSlop and
+             * pressRetentionOffset so a 10pt label inside a ScrollView does
+             * not drop the hold) and the "What Pro adds" row below accept the
+             * same 5-second hold, so a reviewer or the author holding either
+             * one reaches the code box reliably.
+             */
+            delayLongPress={UNLOCK_HOLD_MS}
+            hitSlop={14}
+            pressRetentionOffset={UNLOCK_PRESS_RETENTION}
             /*
              * Deliberately not announced to a screen reader as an action.
              * It is not one for anybody but a reviewer holding a written
@@ -365,9 +393,18 @@ export default function SettingsScreen() {
                 ? entitlement.source === 'granted'
                   ? 'Unlocked without a purchase'
                   : 'Thank you'
-                : 'Characters, sound, storage, statistics, themes'
+                : 'Characters, sound, storage, sorts, statistics, themes'
             }
             onPress={pro ? undefined : () => openProSheet('settings')}
+            onLongPress={
+              !pro && UNLOCK_AVAILABLE
+                ? () => {
+                    setUnlockRefused(false);
+                    setUnlocking(true);
+                  }
+                : undefined
+            }
+            delayLongPress={UNLOCK_HOLD_MS}
             tone={pro ? 'normal' : 'accent'}
           />
           {/*
@@ -707,7 +744,24 @@ export default function SettingsScreen() {
             detail="Every book, its parts, timings and warnings"
             onPress={() => router.push('/dev/metadata')}
           />
+          <Row
+            label="Privacy policy"
+            detail="Your library stays on your device and drive"
+            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
+          />
         </View>
+
+        <Text
+          style={{
+            fontFamily: font.mono,
+            fontSize: 11,
+            color: color.faint,
+            textAlign: 'center',
+            paddingTop: space.xs,
+          }}
+        >
+          Due Back {Constants.expoConfig?.version ?? '1.0.0'}
+        </Text>
       </ScrollView>
 
       <ContactSheet visible={contacting} onClose={() => setContacting(false)} />

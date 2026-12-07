@@ -330,15 +330,19 @@ build reaches anybody who is not the author.
    counts as restricted content. A build made without the variable has no
    unlock at all, which is correct for production and a rejection for review.
 
-   The instruction given to Google is: Settings — hold the **DUE BACK PRO**
-   heading for about a second — type the code. There is no account to sign
-   into, so this is the only access path that exists.
+   The instruction given to Google is: Settings — press and hold the
+   **DUE BACK PRO** heading or the **What Pro adds** row for **five seconds** —
+   type the code. The duration has to be in the instruction: it is deliberately
+   longer than any accidental gesture, so a reviewer who holds for two seconds
+   and lets go concludes there is no way in. There is no account to sign into,
+   so this is the only access path that exists. Note that `.env.local` is
+   gitignored, so EAS cloud builds will only include the code if
+   `EXPO_PUBLIC_PRO_UNLOCK_CODE` is set in EAS Environment Variables.
 
 2. **The release APK is signed with the local debug fallback.** Play needs an
    upload key, and the keystore and its passwords need keeping somewhere they
    will not be lost.
 
-\1
 ### Billing is written and has never run
 
 Wired on 19 November 2026: `expo-iap` 6.5.1, product `due_back_pro`,
@@ -412,8 +416,10 @@ evidence that the reasoning was wrong.
 
 Roughly in the order I would take them.
 
-1. **Pro gating does not exist**, on the branch named for it. What is free and
-   what is not is a decision, not an implementation.
+1. **Play Billing has never run on a Play-installed build.** Pro gating and
+   `expo-iap` are wired and unit-tested, but Google refuses billing to sideloaded
+   APKs. Running the 6-step billing check above from a Play testing track is the
+   main remaining hardware gate.
 2. **The reconnection fix has not run on hardware.** A scan may now ask a
    question where it used to reconnect silently — when one new folder could be
    either of two missing books. Covered by `tests/scan-end-to-end.test.ts`

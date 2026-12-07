@@ -12,9 +12,8 @@ book information. It does not copy every audio file just to make the library.
 Check out books to listen offline, then return them to free phone storage
 without losing your place, notes, or listening history.
 
-The app is in development. Core USB-drive playback has been tested on an
-Android phone with a real drive. The optional Audiobookshelf connection is
-still experimental.
+Due Back works offline with a USB drive or on-device folder, and can also
+connect to your own Audiobookshelf server if you run one.
 
 ## More
 

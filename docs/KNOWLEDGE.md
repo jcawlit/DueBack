@@ -2310,7 +2310,12 @@ place that can, and `relock` in Settings is the only caller.
 A one-time product counts as restricted content on the Play Console
 "Sign-in details" form, so it is answered **Yes**, and reviewers will not buy
 the app themselves. With no account system in this app the only access path is
-an unlock code: Settings, hold the **DUE BACK PRO** heading, type it.
+an unlock code: Settings, press and hold the **DUE BACK PRO** heading or the
+**What Pro adds** row for five seconds, type it. The five is deliberate — long
+enough that no ordinary gesture finds it — which means the duration must appear
+in the instruction given to Google or a reviewer gives up after two. Because
+`.env.local` is gitignored, EAS cloud builds only include the unlock code when
+`EXPO_PUBLIC_PRO_UNLOCK_CODE` is configured in EAS Environment Variables.
 
 `EXPO_PUBLIC_PRO_UNLOCK_CODE`, held in `.env.local` rather than the source
 because this repository is public — a code committed here is a code anybody

@@ -15,6 +15,7 @@ export function GlobalProSheet() {
   const price = usePro((s) => s.price);
   const buying = usePro((s) => s.buying);
   const unavailableReason = usePro((s) => s.unavailableReason);
+  const restoreNotice = usePro((s) => s.restoreNotice);
   const closeSheet = usePro((s) => s.closeSheet);
   const buy = usePro((s) => s.buy);
   const restore = usePro((s) => s.restore);
@@ -31,6 +32,7 @@ export function GlobalProSheet() {
        */
       price={price}
       unavailableReason={unavailableReason}
+      restoreNotice={restoreNotice}
       busy={buying}
       onBuy={() => void buy()}
       onRestore={() => void restore()}

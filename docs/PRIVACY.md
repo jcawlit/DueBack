@@ -1,9 +1,10 @@
 # Due Back Privacy Policy
 
-**Last updated: November 17, 2026**
+**Last updated: December 7, 2026**
 
-This policy describes the current Due Back app, including its optional
-Audiobookshelf connection, which is still being tested.
+This policy describes the Due Back Android app, including its optional USB-drive
+backup, optional Audiobookshelf connection, and optional one-time Due Back Pro
+upgrade.
 
 ## The short version
 
@@ -57,9 +58,26 @@ that server. The server is operated by you or its owner, not by the Due Back
 developer, and its operator's privacy practices apply to information it
 receives.
 
-Connection security depends on the server address and network you use. Some
-current testing builds allow unencrypted HTTP connections. Use a trusted
-network and prefer HTTPS when your server supports it.
+Connection security depends on the server address and network you use. Due Back
+requires HTTPS for public internet addresses and only permits plain HTTP for
+local or private-network addresses. Use a trusted network and prefer HTTPS when
+your server supports it.
+
+## In-app purchase (Due Back Pro)
+
+If you buy or restore **Due Back Pro**, Google Play handles the transaction and
+billing details under [Google's Privacy Policy](https://policies.google.com/privacy).
+Due Back queries Google Play Billing on your device to verify whether your
+Google account owns the upgrade and stores that entitlement locally so Pro
+continues to work offline. Due Back never receives your payment details.
+
+## App updates
+
+Due Back may check Expo's update service (`u.expo.dev`) for compatible
+over-the-air app updates. Those checks send standard technical request
+information (such as your IP address and app runtime version) to Expo and never
+include your library, reading progress, notes, or server credentials. See
+[Expo's Privacy Policy](https://expo.dev/privacy).
 
 ## Email and support
 

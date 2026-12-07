@@ -38,6 +38,10 @@ const INCLUDED: { title: string; body: string }[] = [
     body: `The free app keeps ${FREE_BUDGET_CEILING_GB} GB of books on the phone at once. Pro takes the ceiling off, so a whole series comes with you.`,
   },
   {
+    title: 'Every shelf sort',
+    body: 'Sort by author, series in story order, narrator, what is gathering dust, what is unfinished, or arrange your shelves by hand.',
+  },
+  {
     title: 'Listening statistics',
     body: 'Hours, streaks, your busiest day, your longest sitting, and what you have listened to most.',
   },
@@ -64,6 +68,8 @@ type Props = {
   price: string;
   /** Null until a store can be asked. Disables the button and says why. */
   unavailableReason: string | null;
+  /** Feedback from "Already bought it" when nothing could be restored. */
+  restoreNotice?: string | null;
   busy?: boolean;
   onBuy: () => void;
   onRestore: () => void;
@@ -74,6 +80,7 @@ export function ProSheet({
   visible,
   price,
   unavailableReason,
+  restoreNotice = null,
   busy = false,
   onBuy,
   onRestore,
@@ -242,7 +249,9 @@ export function ProSheet({
 
               <Pressable
                 onPress={onRestore}
+                disabled={busy}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: busy }}
                 accessibilityHint="If you have bought Pro before, this brings it back"
                 style={{
                   minHeight: TOUCH,
@@ -251,12 +260,26 @@ export function ProSheet({
                   borderColor: color.cardRule,
                   alignItems: 'center',
                   justifyContent: 'center',
+                  opacity: busy ? 0.45 : 1,
                 }}
               >
                 <Text style={{ fontFamily: font.mono, fontSize: 12, color: color.inkOnPaperBody }}>
                   Already bought it
                 </Text>
               </Pressable>
+
+              {restoreNotice ? (
+                <Text
+                  style={{
+                    fontFamily: font.mono,
+                    fontSize: 11,
+                    color: color.inkOnPaperBody,
+                    textAlign: 'center',
+                  }}
+                >
+                  {restoreNotice}
+                </Text>
+              ) : null}
 
               <Pressable
                 onPress={onClose}

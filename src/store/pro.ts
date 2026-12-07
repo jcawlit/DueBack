@@ -82,16 +82,17 @@ type ProState = {
   openSheet: (from: string) => void;
   closeSheet: () => void;
 
-  /** True while a purchase is in flight. */
+  /** True while a purchase or restore is in flight. */
   buying: boolean;
   /**
    * Why Pro cannot be bought right now, or null when it can.
    *
-   * Non-null until billing is wired, which is the honest state: there is no
-   * store to ask, and a button that looks ready and then fails is worse than
-   * one that says so.
+   * Starts non-null until Play quotes a price, so a button that looks ready
+   * and then fails is avoided.
    */
   unavailableReason: string | null;
+  /** Result of the last "Already bought it" check, when nothing was restored. */
+  restoreNotice: string | null;
   /**
    * What Pro costs, as Play says it.
    *
@@ -126,7 +127,14 @@ type ProState = {
  */
 export const PRO_PRICE_FALLBACK = '$6.99';
 
-const NO_STORE_YET = 'Not on the Play Store yet — this build has everything unlocked.';
+const STORE_UNAVAILABLE =
+  'Google Play is not available right now. Check your connection and try again.';
+
+const RESTORE_NOT_FOUND =
+  'No previous purchase of Due Back Pro was found on this Google account.';
+
+const RESTORE_UNREACHABLE =
+  'Could not reach Google Play right now. Check your connection and try again.';
 
 /**
  * Whether there is a store to buy from.
@@ -243,8 +251,26 @@ export const usePro = create<ProState>((set) => ({
 
   sheetOpen: false,
   sheetFrom: null,
-  openSheet: (from) => set({ sheetOpen: true, sheetFrom: from }),
-  closeSheet: () => set({ sheetOpen: false }),
+  openSheet: (from) => {
+    set({ sheetOpen: true, sheetFrom: from, restoreNotice: null });
+    /*
+     * If Play could not be reached at launch (for instance in aeroplane mode)
+     * or had not quoted a price yet, ask again when the listener opens the
+     * sheet so they do not have to force-stop once back online.
+     */
+    const { unavailableReason } = usePro.getState();
+    if (unavailableReason && unavailableReason !== PAYMENT_PENDING) {
+      void proPrice().then((nextPrice) => {
+        if (!nextPrice) return;
+        usePro.setState((s) =>
+          s.unavailableReason === PAYMENT_PENDING
+            ? { price: nextPrice }
+            : { price: nextPrice, unavailableReason: null },
+        );
+      });
+    }
+  },
+  closeSheet: () => set({ sheetOpen: false, restoreNotice: null }),
 
   buying: false,
   /*
@@ -252,7 +278,8 @@ export const usePro = create<ProState>((set) => ({
    * then there is nothing to buy as far as this phone knows, and a button
    * that looks ready and then fails is worse than one that says so.
    */
-  unavailableReason: NO_STORE_YET,
+  unavailableReason: STORE_UNAVAILABLE,
+  restoreNotice: null,
   price: PRO_PRICE_FALLBACK,
 
   openStore: async () => {
@@ -267,7 +294,7 @@ export const usePro = create<ProState>((set) => ({
     const price = await proPrice();
     set({
       price: price ?? PRO_PRICE_FALLBACK,
-      unavailableReason: price ? null : NO_STORE_YET,
+      unavailableReason: price ? null : STORE_UNAVAILABLE,
     });
 
     const answer = await askStore();
@@ -288,11 +315,11 @@ export const usePro = create<ProState>((set) => ({
    */
   buy: async () => {
     if (usePro.getState().buying) return;
-    set({ buying: true });
+    set({ buying: true, restoreNotice: null });
 
     const asked = await startPurchase();
     if (!asked) {
-      set({ buying: false, unavailableReason: NO_STORE_YET });
+      set({ buying: false, unavailableReason: STORE_UNAVAILABLE });
       return;
     }
 
@@ -309,13 +336,14 @@ export const usePro = create<ProState>((set) => ({
 
   restore: async () => {
     if (usePro.getState().buying) return;
-    set({ buying: true });
+    set({ buying: true, restoreNotice: null });
 
     const answer = await askStore();
     set({ buying: false });
 
     if (answer.kind === 'unreachable') {
       usePro.getState().couldNotAsk(answer.why);
+      set({ restoreNotice: RESTORE_UNREACHABLE });
       return;
     }
     /*
@@ -323,7 +351,13 @@ export const usePro = create<ProState>((set) => ({
      * asked the question out loud and Play answered it. `nextEntitlement`
      * still keeps that answer from clearing a grant.
      */
-    await usePro.getState().set(nextEntitlement(usePro.getState().entitlement, answer));
+    const next = nextEntitlement(usePro.getState().entitlement, answer);
+    await usePro.getState().set(next);
+    if (next.pro) {
+      set({ sheetOpen: false, unavailableReason: null, restoreNotice: null });
+      return;
+    }
+    set({ restoreNotice: RESTORE_NOT_FOUND });
   },
 
   redeem: async (code) => {
@@ -395,7 +429,7 @@ async function recordPurchase(purchase: Parameters<typeof acknowledge>[0]): Prom
   }
 
   await usePro.getState().set(nextEntitlement(usePro.getState().entitlement, { kind: 'owns' }));
-  usePro.setState({ buying: false, sheetOpen: false, unavailableReason: null });
+  usePro.setState({ buying: false, sheetOpen: false, unavailableReason: null, restoreNotice: null });
 }
 
 /**

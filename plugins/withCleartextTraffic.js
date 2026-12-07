@@ -37,10 +37,11 @@
 
 const { withAndroidManifest } = require('expo/config-plugins');
 
-const withCleartextTraffic = (config) => {
-  // Driven by the app config rather than hardcoded, so turning it off is an
-  // edit to app.json and not a hunt through plugins/.
-  const wanted = config.android?.usesCleartextTraffic === true;
+const withCleartextTraffic = (config, props = {}) => {
+  // Driven by the plugin option in app.json (keeping the legacy
+  // `android.usesCleartextTraffic` fallback), so turning it off is an edit to
+  // app.json without failing Expo's app config schema check.
+  const wanted = props.enabled ?? config.android?.usesCleartextTraffic === true;
 
   return withAndroidManifest(config, (modConfig) => {
     const application = modConfig.modResults.manifest.application?.[0];
