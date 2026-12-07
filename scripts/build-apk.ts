@@ -1,11 +1,15 @@
 /**
- * Builds the release APK, having first worked out where Java and the Android
- * SDK actually are.
+ * Builds the release APK or Play Store AAB, having first worked out where Java
+ * and the Android SDK actually are.
  *
- *   npm run apk              # build arm64, then publish
- *   npm run apk -- --debug   # a debug build instead
+ *   npm run apk                         # build arm64 APK, then publish
+ *   npm run apk -- --debug              # a debug APK instead
  *   npm run apk -- --all-abis
  *   npm run apk -- --no-publish
+ *   npm run apk -- --release-sign       # sign with the Play upload keystore
+ *   npm run apk -- --release-sign --no-unlock   # clean public GitHub APK
+ *   npm run aab                         # signed Play Store AAB (ARM32+ARM64)
+ *   npm run aab -- --all-abis           # signed Play Store AAB (all 4 ABIs)
  *
  * This exists because three separate things about this machine are traps, and
  * each one cost time before it was understood.
@@ -149,18 +153,156 @@ const androidHome = resolve(
   checkSdk,
 );
 
+type SigningCredentials = {
+  storeFile: string;
+  storePassword: string;
+  keyAlias: string;
+  keyPassword: string;
+  source: string;
+};
+
+/** Parses simple KEY=VALUE lines from `.env.local` without printing anything. */
+function readEnvLocal(): Record<string, string> {
+  const file = path.join(process.cwd(), '.env.local');
+  if (!fs.existsSync(file)) return {};
+  const out: Record<string, string> = {};
+  for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    out[key] = val;
+  }
+  return out;
+}
+
+/**
+ * Loads Android upload keystore credentials from env/`.env.local` or EAS's
+ * `credentials.json`. Never logs passwords.
+ */
+function loadReleaseSigning(): SigningCredentials {
+  const envLocal = readEnvLocal();
+  const readVar = (name: string) => process.env[name]?.trim() || envLocal[name]?.trim() || '';
+
+  const envStore = readVar('DUEBACK_UPLOAD_STORE_FILE');
+  if (envStore) {
+    const storeFile = path.resolve(process.cwd(), envStore);
+    const storePassword = readVar('DUEBACK_UPLOAD_STORE_PASSWORD');
+    const keyAlias = readVar('DUEBACK_UPLOAD_KEY_ALIAS');
+    const keyPassword = readVar('DUEBACK_UPLOAD_KEY_PASSWORD');
+    if (!storePassword || !keyAlias || !keyPassword) {
+      throw new Error(
+        'Incomplete DUEBACK_UPLOAD_* signing variables. Set DUEBACK_UPLOAD_STORE_FILE, ' +
+          'DUEBACK_UPLOAD_STORE_PASSWORD, DUEBACK_UPLOAD_KEY_ALIAS, and DUEBACK_UPLOAD_KEY_PASSWORD.',
+      );
+    }
+    if (!fs.existsSync(storeFile)) {
+      throw new Error(`Upload keystore not found at ${storeFile}`);
+    }
+    return { storeFile, storePassword, keyAlias, keyPassword, source: 'env/.env.local' };
+  }
+
+  const credsPath = path.join(process.cwd(), 'credentials.json');
+  if (fs.existsSync(credsPath)) {
+    const parsed = JSON.parse(fs.readFileSync(credsPath, 'utf8')) as {
+      android?: {
+        keystore?: {
+          keystorePath?: string;
+          keystorePassword?: string;
+          keyAlias?: string;
+          keyPassword?: string;
+        };
+      };
+    };
+    const ks = parsed.android?.keystore;
+    if (ks?.keystorePath && ks.keystorePassword && ks.keyAlias && ks.keyPassword) {
+      const storeFile = path.resolve(process.cwd(), ks.keystorePath);
+      if (!fs.existsSync(storeFile)) {
+        throw new Error(`Keystore listed in credentials.json was not found at ${storeFile}`);
+      }
+      return {
+        storeFile,
+        storePassword: ks.keystorePassword,
+        keyAlias: ks.keyAlias,
+        keyPassword: ks.keyPassword,
+        source: 'credentials.json',
+      };
+    }
+  }
+
+  throw new Error(
+    'No Android release keystore found.\n' +
+      'Download your existing EAS upload keystore once in a terminal:\n' +
+      '  npx eas-cli@latest credentials -p android\n' +
+      '  -> production -> Keystore -> Download credentials from EAS to credentials.json\n' +
+      'Or set DUEBACK_UPLOAD_STORE_FILE / _STORE_PASSWORD / _KEY_ALIAS / _KEY_PASSWORD in .env.local.',
+  );
+}
+
 const args = process.argv.slice(2);
 const debug = args.includes('--debug');
+const aab = args.includes('--aab');
+const releaseSign = aab || args.includes('--release-sign');
+const noUnlock = args.includes('--no-unlock');
 const publish = !args.includes('--no-publish');
-/** Every ABI, for the rare build that has to run on something else. */
-const abis = args.includes('--all-abis') ? null : 'arm64-v8a';
+/**
+ * Default ABIs: arm64-v8a for quick local phone APKs, ARM32+ARM64 for Play
+ * Store AABs (covers real phones/tablets without compiling x86 emulators).
+ */
+const abis = args.includes('--all-abis')
+  ? null
+  : aab
+    ? 'armeabi-v7a,arm64-v8a'
+    : 'arm64-v8a';
 
-const task = debug ? ':app:assembleDebug' : ':app:assembleRelease';
+if (aab && debug) {
+  throw new Error('--aab cannot be combined with --debug.');
+}
+
+const signing = releaseSign ? loadReleaseSigning() : null;
+if (signing) {
+  const androidDir = path.resolve(process.cwd(), 'android') + path.sep;
+  if (signing.storeFile.startsWith(androidDir)) {
+    console.warn(
+      `Warning: keystore is inside android/ (${signing.storeFile}). Move it outside android/ so \`expo prebuild --clean\` cannot delete it.\n`,
+    );
+  }
+}
+
+const task = aab ? ':app:bundleRelease' : debug ? ':app:assembleDebug' : ':app:assembleRelease';
 const gradle = path.join(process.cwd(), 'android', WINDOWS ? 'gradlew.bat' : 'gradlew');
 
 console.log(`JAVA_HOME    ${javaHome}`);
 console.log(`ANDROID_HOME ${androidHome}`);
-console.log(`gradle       ${task}${abis ? ` (${abis})` : ' (all ABIs)'}\n`);
+console.log(`gradle       ${task}${abis ? ` (${abis})` : ' (all ABIs)'}`);
+console.log(
+  `signing      ${signing ? `release (${signing.source}: ${path.basename(signing.storeFile)})` : 'debug fallback'}`,
+);
+if (noUnlock) console.log('unlock code  disabled (--no-unlock)');
+console.log('');
+
+const buildEnv: NodeJS.ProcessEnv = {
+  ...process.env,
+  JAVA_HOME: javaHome,
+  ANDROID_HOME: androidHome,
+  ...(signing
+    ? {
+        DUEBACK_UPLOAD_STORE_FILE: signing.storeFile,
+        DUEBACK_UPLOAD_STORE_PASSWORD: signing.storePassword,
+        DUEBACK_UPLOAD_KEY_ALIAS: signing.keyAlias,
+        DUEBACK_UPLOAD_KEY_PASSWORD: signing.keyPassword,
+      }
+    : {}),
+  ...(noUnlock ? { EXPO_PUBLIC_PRO_UNLOCK_CODE: '' } : {}),
+};
 
 try {
   execFileSync(
@@ -174,7 +316,7 @@ try {
       cwd: path.join(process.cwd(), 'android'),
       stdio: 'inherit',
       shell: WINDOWS,
-      env: { ...process.env, JAVA_HOME: javaHome, ANDROID_HOME: androidHome },
+      env: buildEnv,
     },
   );
 } catch (err) {
@@ -189,6 +331,28 @@ try {
     console.error(`\nCould not run ${gradle}\n  ${message ?? 'no reason given'}`);
   }
   process.exit(typeof status === 'number' ? status : 1);
+}
+
+if (aab) {
+  const builtAab = path.join(
+    process.cwd(),
+    'android',
+    'app',
+    'build',
+    'outputs',
+    'bundle',
+    'release',
+    'app-release.aab',
+  );
+  if (!fs.existsSync(builtAab)) {
+    console.error(`\nExpected AAB at ${builtAab}, but it was not found.`);
+    process.exit(1);
+  }
+  const destAab = path.join(process.cwd(), 'dueback.aab');
+  fs.copyFileSync(builtAab, destAab);
+  const mb = (fs.statSync(destAab).size / 1024 / 1024).toFixed(1);
+  console.log(`\ndueback.aab  ${mb} MB (${destAab})`);
+  process.exit(0);
 }
 
 if (!publish) process.exit(0);

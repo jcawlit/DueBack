@@ -56,8 +56,12 @@ dueback-dev.apk
 /fixtures/
 /testlib/
 
-# Built APK
+# Built APK / AAB & local release signing credentials
 dueback.apk
+*.aab
+*.keystore
+credentials.json
+/credentials/
 
 # Local native modules: gradle output, never source.
 modules/*/android/build/

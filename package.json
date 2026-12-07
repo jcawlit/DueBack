@@ -54,7 +54,8 @@
     "kb": "node --experimental-strip-types --no-warnings scripts/kb.ts",
     "report:books": "node --experimental-strip-types --no-warnings scripts/report.ts",
     "apk": "node --experimental-strip-types --no-warnings scripts/build-apk.ts",
-    "apk:publish": "node --experimental-strip-types --no-warnings scripts/publish-apk.ts"
+    "apk:publish": "node --experimental-strip-types --no-warnings scripts/publish-apk.ts",
+    "aab": "node --experimental-strip-types --no-warnings scripts/build-apk.ts --aab"
   },
   "private": true,
   "expo": {
