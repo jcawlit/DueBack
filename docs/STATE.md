@@ -339,40 +339,27 @@ build reaches anybody who is not the author.
    gitignored, so EAS cloud builds will only include the code if
    `EXPO_PUBLIC_PRO_UNLOCK_CODE` is set in EAS Environment Variables.
 
-2. **The release APK is signed with the local debug fallback.** Play needs an
-   upload key, and the keystore and its passwords need keeping somewhere they
-   will not be lost.
+2. **Upload signing is configured for local `.aab` builds (`npm run aab`).**
+   The upload keystore is stored locally in `credentials/android/keystore.jks`
+   (gitignored, backed up alongside `credentials.json`). Keep a backup outside
+   the repository so the upload key is never lost.
 
-### Billing is written and has never run
+### Billing verified on Play Internal Testing, 7 December 2026
 
-Wired on 19 November 2026: `expo-iap` 6.5.1, product `due_back_pro`,
-`BILLING_WIRED` now `true`. **Not one line of it has executed.** Google
-refuses billing to an app it did not install, so a release APK copied over the
-network gets a connected billing client and an empty product list. The first
-real exercise is a build downloaded from a Play testing track by a licensed
-tester account.
+Tested on a Pixel installed from the Google Play Internal Testing track
+(`versionCode 4`, local signed `dueback.aab` built from `ed608e8`) with
+product `due_back_pro` active and a licensed tester account. All six checks
+passed:
 
-What that first run has to prove, in order:
-
-1. The Pro sheet shows Play's own price rather than the `$6.99` fallback. The
-   fallback showing means `fetchProducts` found nothing — the product is not
-   active, or the build is not the one Play has.
-2. A test purchase completes and Pro turns on without a restart.
-3. Pro is still on after force-stopping and relaunching. This is the
-   acknowledgement working; if it silently did not, Google refunds the
-   purchase about three days later and takes Pro with it.
-4. "Already bought it?" on a second install restores without paying again.
-5. Aeroplane mode, force-stop, relaunch: Pro stays on. The rule is tested in
-   `tests/billing-rules.test.ts` but the thing being trusted on the phone is
-   that `getAvailablePurchases` throwing reaches `couldNotAsk` and not a
-   downgrade.
-6. The unlock code grants Pro, and "Return to the free app" takes it away.
-
-The decisions were pulled out into pure functions precisely because none of
-the above can be tested here: `nextEntitlement` in `src/lib/pro.ts` and
-`src/lib/billing-rules.ts`, both covered by `tests/billing-rules.test.ts` and
-both mutation-checked. What is left untested is the plumbing in
-`src/lib/billing.ts`, which is deliberately thin for that reason.
+1. Play's own price loaded and replaced the `$6.99` fallback.
+2. Test purchase completed and Pro turned on without a restart.
+3. Pro remained on after force-stopping and relaunching (acknowledgement works).
+4. "Already bought it" restored Pro without paying again and closed the sheet.
+5. Aeroplane mode + force-stop + relaunch kept Pro on (`couldNotAsk` did not
+   downgrade).
+6. Holding **What Pro adds** (or **DUE BACK PRO**) for five seconds opened the
+   unlock field, the unlock code granted Pro, and "Return to the free app"
+   revoked it.
 ## Known, and deliberately not fixed
 
 Do not report these as findings. Report them as findings only with new
@@ -416,25 +403,21 @@ evidence that the reasoning was wrong.
 
 Roughly in the order I would take them.
 
-1. **Play Billing has never run on a Play-installed build.** Pro gating and
-   `expo-iap` are wired and unit-tested, but Google refuses billing to sideloaded
-   APKs. Running the 6-step billing check above from a Play testing track is the
-   main remaining hardware gate.
-2. **The reconnection fix has not run on hardware.** A scan may now ask a
+1. **The reconnection fix has not run on hardware.** A scan may now ask a
    question where it used to reconnect silently — when one new folder could be
    either of two missing books. Covered by `tests/scan-end-to-end.test.ts`
    and mutation-checked, but what proves it is a real library where a folder
    was renamed still reconnecting without a prompt.
    `npm run kb -- "both directions"`.
-3. **Four Expo patch bumps and a missing `expo-asset` peer.** `expo-doctor`
+2. **Four Expo patch bumps and a missing `expo-asset` peer.** `expo-doctor`
    reports 19/21 for these two reasons. Deliberately deferred to a branch,
    because the one time the advice was taken it broke the dependency tree.
-4. **Conflicted copies need a prior sync to fire.** The first-ever merge
+3. **Conflicted copies need a prior sync to fire.** The first-ever merge
    between two phones is last-write-wins, so one side's edit to a note can be
    lost. Deliberate — the alternative litters the margins with copies — but it
    is the weakest point in the sync design, and the one part of sync no
    hardware has exercised.
-5. **Reconnect questions are transient.** Held in the store, not a table. An
+4. **Reconnect questions are transient.** Held in the store, not a table. An
    unanswered question is re-asked on the next scan, which is self-healing but
    does not survive a force-stop.
 
