@@ -204,9 +204,8 @@ export default function StatsScreen() {
                 color: color.muted,
               }}
             >
-              Listening is counted from now on. Nothing before this build could
-              be recovered — a saved position says where you are in a book, never
-              when you were there.
+              Start playing a book and your listening hours, streaks, and daily
+              habits will appear here.
             </Text>
           </View>
         ) : (

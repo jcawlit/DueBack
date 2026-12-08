@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Book } from '@/data/types';
@@ -17,8 +17,6 @@ import {
   heldCount,
   holdBytes,
   librarySizeBytes,
-  selectTotalBooks,
-  selectTotalDuration,
   usedBytes,
   useLibrary,
 } from '@/store/library';
@@ -44,10 +42,10 @@ import { cascade } from '@/lib/library/cascade';
 import { trayGroups } from '@/lib/library/tray';
 import { searchBooks } from '@/lib/library/search';
 import { daysOfListening, relativeTime, relativeTimeShort } from '@/lib/format';
-import { color, font, space } from '@/theme/tokens';
+import { color, font, radius, space, TOUCH } from '@/theme/tokens';
 import { useTheme } from '@/store/theme';
 import { CheckedOutTray } from '@/components/CheckedOutTray';
-import { CheckoutHint } from '@/components/CheckoutHint';
+import { CheckoutHint, SourceSwitchHint } from '@/components/CheckoutHint';
 import { DriveNotConnected } from '@/components/DriveNotConnected';
 import { FirstRun, ScanProgressBar, ScanningLibrary } from '@/components/FirstRun';
 import { NoSearchResults } from '@/components/NoSearchResults';
@@ -78,6 +76,8 @@ export default function LibraryScreen() {
   const moveShelfBy = useShelves((s) => s.moveShelf);
   const checkoutHintDone = useUi((s) => s.checkoutHintDone);
   const markCheckoutHintDone = useUi((s) => s.markCheckoutHintDone);
+  const sourceSwitchHintDone = useUi((s) => s.sourceSwitchHintDone);
+  const markSourceSwitchHintDone = useUi((s) => s.markSourceSwitchHintDone);
   const trayCollapsed = useUi((s) => s.trayCollapsed);
   const setTrayCollapsed = useUi((s) => s.setTrayCollapsed);
   const sources = useSources((s) => s.sources);
@@ -112,9 +112,6 @@ export default function LibraryScreen() {
   const dismissDriveImportOffer = useLibrary((s) => s.dismissDriveImportOffer);
   const returnBook = useLibrary((s) => s.returnBook);
 
-  const totalBooks = useLibrary(selectTotalBooks);
-  const totalDuration = useLibrary(selectTotalDuration);
-
   const scanRunning = useScan((s) => s.running);
   const scanPreparing = useScan((s) => s.preparing);
   const scanProgress = useScan((s) => s.progress);
@@ -144,6 +141,12 @@ export default function LibraryScreen() {
     [books, activeSourceId],
   );
 
+  // Drive-scoped counts so adding a remote server does not inflate the
+  // Drive view's header subtitle or search total.
+  const sourceDuration = useMemo(
+    () => inSource.reduce((sum, b) => sum + b.durationSec, 0),
+    [inSource],
+  );
   // Derived here rather than in a store selector: a selector that builds a new
   // array every call re-renders without end under zustand v5.
   const onHoldCount = useMemo(() => heldCount(inSource), [inSource]);
@@ -439,9 +442,23 @@ export default function LibraryScreen() {
     if (!checkoutHintDone && checkedOut.length > 0) markCheckoutHintDone();
   }, [checkoutHintDone, checkedOut.length, markCheckoutHintDone]);
 
+  const showSourceHint = switchable.length > 1 && !sourceSwitchHintDone;
+
+  const handleSelectSource = useCallback(
+    (id: string) => {
+      markSourceSwitchHintDone();
+      setActiveSourceId(id);
+    },
+    [markSourceSwitchHintDone, setActiveSourceId],
+  );
+
+  const showCheckoutHint = !checkoutHintDone && checkedOut.length === 0;
   const hint =
-    checkoutHintDone || checkedOut.length > 0 ? null : (
-      <CheckoutHint onDismiss={markCheckoutHintDone} />
+    !showSourceHint && !showCheckoutHint ? null : (
+      <View>
+        {showSourceHint ? <SourceSwitchHint onDismiss={markSourceSwitchHintDone} /> : null}
+        {showCheckoutHint ? <CheckoutHint onDismiss={markCheckoutHintDone} /> : null}
+      </View>
     );
 
   /*
@@ -601,10 +618,11 @@ export default function LibraryScreen() {
           onOpenSettings={() => router.push('/settings')}
           sources={switchable}
           activeSourceId={activeSourceId}
-          onSelectSource={setActiveSourceId}
+          onSelectSource={handleSelectSource}
           // The long-press on the pill. Without it this view had the gesture
           // and no handler for it, so pressing and holding did nothing.
           onCheckSource={recheckSource}
+          highlightSourceSwitcher={showSourceHint}
           sort={shownSort}
           onSort={setSort}
           search={search}
@@ -612,32 +630,64 @@ export default function LibraryScreen() {
         />
 
         {inSource.length === 0 ? (
-          <View
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: space.xxl,
-              gap: space.sm,
-            }}
-          >
-            <Text style={{ fontFamily: font.serif, fontSize: 22, color: color.paper }}>
-              {activeSource.label}
-            </Text>
-            <Text
+          <View style={{ flex: 1 }}>
+            {showSourceHint ? <SourceSwitchHint onDismiss={markSourceSwitchHintDone} /> : null}
+            <View
               style={{
-                fontFamily: font.mono,
-                fontSize: 12,
-                color: color.muted,
-                textAlign: 'center',
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: space.xxl,
+                gap: space.md,
               }}
             >
-              {activeSource.config.needsSignIn
-                ? 'Sign in again in Settings.'
-                : busy
-                  ? 'Reading the catalogue…'
-                  : 'Nothing here yet. Settings → Check again reads the catalogue.'}
-            </Text>
+              <Text style={{ fontFamily: font.serif, fontSize: 22, color: color.paper }}>
+                {activeSource.label}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: font.mono,
+                  fontSize: 12,
+                  color: color.muted,
+                  textAlign: 'center',
+                }}
+              >
+                {activeSource.config.needsSignIn
+                  ? 'Sign in again in Settings to reconnect this server.'
+                  : busy
+                    ? 'Reading the catalogue…'
+                    : activeSource.config.absLibraryId
+                      ? 'Nothing here yet. Check again to read the catalogue.'
+                      : 'Pick a library for this server in Settings.'}
+              </Text>
+              <Pressable
+                onPress={
+                  activeSource.config.needsSignIn || !activeSource.config.absLibraryId
+                    ? () => router.push('/settings')
+                    : () => void refreshCatalogue(activeSource.id)
+                }
+                disabled={busy}
+                accessibilityRole="button"
+                style={({ pressed }) => ({
+                  minHeight: TOUCH,
+                  paddingHorizontal: space.xl,
+                  borderRadius: radius.button,
+                  borderWidth: 1,
+                  borderColor: color.accent,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: busy ? 0.45 : pressed ? 0.7 : 1,
+                })}
+              >
+                <Text style={{ fontFamily: font.mono, fontSize: 12, color: color.accent }}>
+                  {activeSource.config.needsSignIn || !activeSource.config.absLibraryId
+                    ? 'Open Settings'
+                    : busy
+                      ? 'Checking…'
+                      : 'Check again'}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         ) : searching && found.length === 0 ? (
           <NoSearchResults query={search} total={inSource.length} onClear={() => setSearch('')} />
@@ -713,8 +763,8 @@ export default function LibraryScreen() {
     );
   }
 
-  // Nothing has been indexed yet: ask for the folder.
-  if (!libraryRoot || (books.length === 0 && !scanBusy)) {
+  // Nothing has been indexed yet on the drive: ask for the folder.
+  if (!libraryRoot || (inSource.length === 0 && !scanBusy)) {
     return (
       <View style={{ flex: 1, backgroundColor: color.ground, paddingTop: insets.top }}>
         <LibraryHeader
@@ -726,11 +776,17 @@ export default function LibraryScreen() {
           onOpenSettings={libraryRoot ? () => router.push('/settings') : undefined}
           sources={switchable}
           activeSourceId={activeSourceId}
-          onSelectSource={setActiveSourceId}
+          onSelectSource={handleSelectSource}
           onCheckSource={recheckSource}
+          highlightSourceSwitcher={showSourceHint}
         />
         {scanProgress && scanBusy ? <ScanProgressBar progress={scanProgress} /> : null}
-        <FirstRun onPick={() => void chooseFolderAndScan()} busy={scanBusy} />
+        {showSourceHint ? <SourceSwitchHint onDismiss={markSourceSwitchHintDone} /> : null}
+        <FirstRun
+          onPick={() => void chooseFolderAndScan()}
+          busy={scanBusy}
+          onConnectServer={switchable.length === 1 ? () => router.push('/settings') : undefined}
+        />
       </View>
     );
   }
@@ -739,10 +795,10 @@ export default function LibraryScreen() {
   // "did it find anything" and "is this all of them".
   const holdNote = onHoldCount > 0 ? ` · ${onHoldCount} on hold` : '';
   const subtitle = searching
-    ? `${found.length} of ${books.length} ${books.length === 1 ? 'book' : 'books'}`
+    ? `${found.length} of ${inSource.length} ${inSource.length === 1 ? 'book' : 'books'}`
     : driveConnected
-      ? `${totalBooks} ${totalBooks === 1 ? 'book' : 'books'} · ${daysOfListening(totalDuration)}${holdNote}`
-      : `last seen ${relativeTimeShort(driveLastSeenAt)} · ${totalBooks} books${holdNote}`;
+      ? `${inSource.length} ${inSource.length === 1 ? 'book' : 'books'} · ${daysOfListening(sourceDuration)}${holdNote}`
+      : `last seen ${relativeTimeShort(driveLastSeenAt)} · ${inSource.length} ${inSource.length === 1 ? 'book' : 'books'}${holdNote}`;
 
   return (
     <View style={{ flex: 1, backgroundColor: color.ground, paddingTop: insets.top }}>
@@ -755,18 +811,19 @@ export default function LibraryScreen() {
         checking={checkingDrive || !!refreshingSource[activeSourceId]}
         onOpenSettings={() => router.push('/settings')}
         onCheckSource={recheckSource}
+        highlightSourceSwitcher={showSourceHint}
         sort={shownSort}
         onSort={setSort}
         search={search}
         onSearch={setSearch}
         sources={switchable}
         activeSourceId={activeSourceId}
-        onSelectSource={setActiveSourceId}
+        onSelectSource={handleSelectSource}
       />
 
       {scanProgress && scanBusy ? <ScanProgressBar progress={scanProgress} /> : null}
 
-      {books.length === 0 ? (
+      {inSource.length === 0 ? (
         // A scan in flight is the one reason the shelves can be empty while a
         // folder is chosen: books are not loaded until it finishes.
         scanBusy ? (
@@ -775,7 +832,7 @@ export default function LibraryScreen() {
           <DriveNotConnected heldCount={onHoldCount} />
         )
       ) : searching && found.length === 0 ? (
-        <NoSearchResults query={search} total={books.length} onClear={() => setSearch('')} />
+        <NoSearchResults query={search} total={inSource.length} onClear={() => setSearch('')} />
       ) : (
         /*
          * Virtualized, not a ScrollView: 400 books is 134 shelves and several

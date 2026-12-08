@@ -9,8 +9,10 @@
 
 import { ReconnectSheet } from './ReconnectSheet';
 import { useLibrary } from '@/store/library';
+import { useTheme } from '@/store/theme';
 
 export function GlobalReconnect() {
+  useTheme((s) => s.version);
   const questions = useLibrary((s) => s.reconnectQuestions);
   const answerReconnect = useLibrary((s) => s.answerReconnect);
   const first = questions[0] ?? null;

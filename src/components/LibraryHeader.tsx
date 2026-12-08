@@ -168,6 +168,7 @@ export function SourceSwitcher({
   onSelect,
   checking,
   onCheck,
+  highlight = false,
 }: {
   sources: SwitchableSource[];
   activeId: string;
@@ -181,50 +182,112 @@ export function SourceSwitcher({
    * gesture means one thing wherever you are.
    */
   onCheck: (source: SwitchableSource) => void;
+  /**
+   * Draws the eye until the listener has switched libraries once.
+   * Paired with `SourceSwitchHint` so a newly added server does not hide
+   * behind a quiet top-right pill nobody knows is a switcher.
+   */
+  highlight?: boolean;
 }) {
   const index = Math.max(0, sources.findIndex((s) => s.id === activeId));
   const active = sources[index] ?? sources[0];
   const next = sources[(index + 1) % sources.length];
 
+  // Held in state rather than a ref, matching SpinningRefresh above.
+  const [pulse] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (!highlight) {
+      pulse.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 650,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 650,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.delay(500),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [highlight, pulse]);
+
+  const pillScale = highlight
+    ? pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] })
+    : 1;
+  const arrowNudge = highlight
+    ? pulse.interpolate({ inputRange: [0, 1], outputRange: [0, 2.5] })
+    : 0;
+
   return (
-    <Pressable
-      onPress={() => onSelect(next.id)}
-      /*
-       * Long-press looks for the drive.
-       *
-       * Once a server is configured this button's tap is spent on switching
-       * sources, which left no way to ask "is the drive there?" from the one
-       * place showing whether it is — the only route was Settings. Long-press
-       * is the app's existing idiom for a second action on a thing.
-       */
-      onLongPress={() => onCheck(active)}
-      delayLongPress={350}
-      accessibilityRole="button"
-      accessibilityLabel={`${active.label}: ${readyLabel(active)}. Tap to switch to ${
-        next.label
-      }. Press and hold to look again.`}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        minHeight: TOUCH,
-        paddingHorizontal: space.md,
-        borderRadius: radius.button,
-        backgroundColor: color.panel,
-        borderWidth: 1,
-        borderColor: color.border,
-        opacity: pressed ? 0.7 : 1,
-      })}
-    >
-      <DriveIcon size={20} stroke={color.paper} />
-      <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 11, color: color.paper }}>
-        {active.label.toUpperCase()}
-      </Text>
-      <StatusDot ready={active.ready} checking={checking} />
-      <Text style={{ fontFamily: font.mono, fontSize: 11, color: color.muted }}>
-        {sources.length > 1 ? '⇄' : ''}
-      </Text>
-    </Pressable>
+    <Animated.View style={{ transform: [{ scale: pillScale }] }}>
+      <Pressable
+        onPress={() => onSelect(next.id)}
+        /*
+         * Long-press looks for the drive.
+         *
+         * Once a server is configured this button's tap is spent on switching
+         * sources, which left no way to ask "is the drive there?" from the one
+         * place showing whether it is — the only route was Settings. Long-press
+         * is the app's existing idiom for a second action on a thing.
+         */
+        onLongPress={() => onCheck(active)}
+        delayLongPress={350}
+        accessibilityRole="button"
+        accessibilityLabel={`${active.label}: ${readyLabel(active)}. Tap to switch to ${
+          next.label
+        }. Press and hold to look again.`}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          minHeight: TOUCH,
+          paddingHorizontal: space.md,
+          borderRadius: radius.button,
+          backgroundColor: color.panel,
+          borderWidth: 1,
+          borderColor: highlight ? color.accent : color.border,
+          opacity: pressed ? 0.7 : 1,
+          ...(highlight
+            ? {
+                shadowColor: color.accent,
+                shadowOpacity: 0.55,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 0 },
+                elevation: 4,
+              }
+            : null),
+        })}
+      >
+        <DriveIcon size={20} stroke={highlight ? color.accent : color.paper} />
+        <Text numberOfLines={1} style={{ fontFamily: font.mono, fontSize: 11, color: color.paper }}>
+          {active.label.toUpperCase()}
+        </Text>
+        <StatusDot ready={active.ready} checking={checking} />
+        {sources.length > 1 ? (
+          <Animated.Text
+            style={{
+              fontFamily: font.mono,
+              fontSize: 11,
+              color: highlight ? color.accent : color.muted,
+              transform: [{ translateX: arrowNudge }],
+            }}
+          >
+            ⇄
+          </Animated.Text>
+        ) : null}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -454,6 +517,7 @@ export function LibraryHeader({
   activeSourceId,
   onSelectSource,
   onCheckSource,
+  highlightSourceSwitcher = false,
 }: {
   title: string;
   subtitle: string;
@@ -478,6 +542,8 @@ export function LibraryHeader({
    * for the drive, a catalogue refresh for a server.
    */
   onCheckSource?: (source: SwitchableSource) => void;
+  /** Pulse the top-right source pill until the user has switched once. */
+  highlightSourceSwitcher?: boolean;
 }) {
   return (
     <View
@@ -545,6 +611,7 @@ export function LibraryHeader({
             onSelect={onSelectSource}
             checking={checking ?? false}
             onCheck={(source) => onCheckSource?.(source)}
+            highlight={highlightSourceSwitcher}
           />
         ) : (
           <DriveStatusButton

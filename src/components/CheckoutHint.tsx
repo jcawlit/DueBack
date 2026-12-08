@@ -15,7 +15,15 @@
 import { Pressable, Text, View } from 'react-native';
 import { color, font, space, TOUCH } from '@/theme/tokens';
 
-export function CheckoutHint({ onDismiss }: { onDismiss: () => void }) {
+function HintBanner({
+  text,
+  onDismiss,
+  accent = false,
+}: {
+  text: string;
+  onDismiss: () => void;
+  accent?: boolean;
+}) {
   return (
     <View
       style={{
@@ -28,7 +36,7 @@ export function CheckoutHint({ onDismiss }: { onDismiss: () => void }) {
         paddingRight: space.xs,
         borderRadius: 4,
         borderWidth: 1,
-        borderColor: color.borderSoft,
+        borderColor: accent ? color.accent : color.borderSoft,
         // Dashed, like the shelf labels you can change: this is a note to
         // the reader rather than a part of the furniture.
         borderStyle: 'dashed',
@@ -40,11 +48,11 @@ export function CheckoutHint({ onDismiss }: { onDismiss: () => void }) {
           fontFamily: font.mono,
           fontSize: 11,
           lineHeight: 11 * 1.5,
-          color: color.muted,
+          color: accent ? color.paper : color.muted,
           paddingVertical: space.sm,
         }}
       >
-        Hold a book to check it out. Hold it again to return it.
+        {text}
       </Text>
       <Pressable
         onPress={onDismiss}
@@ -62,5 +70,28 @@ export function CheckoutHint({ onDismiss }: { onDismiss: () => void }) {
         <Text style={{ fontFamily: font.mono, fontSize: 15, color: color.faint }}>×</Text>
       </Pressable>
     </View>
+  );
+}
+
+export function CheckoutHint({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <HintBanner
+      text="Hold a book to check it out. Hold it again to return it."
+      onDismiss={onDismiss}
+    />
+  );
+}
+
+/**
+ * Shown once a remote server is configured and the user has not switched
+ * sources yet, paired with the pulse on the top-right source pill.
+ */
+export function SourceSwitchHint({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <HintBanner
+      accent
+      text="Tap the button in the top right (⇄) to switch between your drive and your server. Hold it to refresh."
+      onDismiss={onDismiss}
+    />
   );
 }

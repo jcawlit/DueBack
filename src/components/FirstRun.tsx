@@ -8,7 +8,16 @@ import { color, font, radius, shadow, space, TOUCH } from '@/theme/tokens';
 import type { ScanProgress } from '@/lib/scan/scanner';
 import { DriveIcon } from './icons';
 
-export function FirstRun({ onPick, busy }: { onPick: () => void; busy: boolean }) {
+export function FirstRun({
+  onPick,
+  busy,
+  onConnectServer,
+}: {
+  onPick: () => void;
+  busy: boolean;
+  /** Opens Settings so an Audiobookshelf-only listener is not forced to pick a folder first. */
+  onConnectServer?: () => void;
+}) {
   return (
     <View
       style={{
@@ -60,37 +69,63 @@ export function FirstRun({ onPick, busy }: { onPick: () => void; busy: boolean }
             textAlign: 'center',
           }}
         >
-          {'…and show me where your audiobooks live. I’ll read the titles and covers, and leave the audio where it is.'}
+          {
+            '…or pick a folder on this phone. I’ll read the titles and covers, and leave the audio where it is.'
+          }
         </Text>
       </View>
 
-      <Pressable
-        onPress={onPick}
-        disabled={busy}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          {
-            minHeight: TOUCH + 8,
-            paddingHorizontal: space.xxl,
-            borderRadius: radius.button,
-            backgroundColor: busy ? color.panel : color.accent,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.85 : 1,
-          },
-          busy ? null : shadow(8, 0.3),
-        ]}
-      >
-        <Text
-          style={{
-            fontFamily: font.serif,
-            fontSize: 17,
-            color: busy ? color.muted : color.ground,
-          }}
+      <View style={{ gap: space.md, alignItems: 'center' }}>
+        <Pressable
+          onPress={onPick}
+          disabled={busy}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            {
+              minHeight: TOUCH + 8,
+              paddingHorizontal: space.xxl,
+              borderRadius: radius.button,
+              backgroundColor: busy ? color.panel : color.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: pressed ? 0.85 : 1,
+            },
+            busy ? null : shadow(8, 0.3),
+          ]}
         >
-          {busy ? 'Reading…' : 'Choose the folder'}
-        </Text>
-      </Pressable>
+          <Text
+            style={{
+              fontFamily: font.serif,
+              fontSize: 17,
+              color: busy ? color.muted : color.ground,
+            }}
+          >
+            {busy ? 'Reading…' : 'Choose the folder'}
+          </Text>
+        </Pressable>
+
+        {onConnectServer ? (
+          <Pressable
+            onPress={onConnectServer}
+            disabled={busy}
+            accessibilityRole="button"
+            style={({ pressed }) => ({
+              minHeight: TOUCH,
+              paddingHorizontal: space.lg,
+              borderRadius: radius.button,
+              borderWidth: 1,
+              borderColor: color.border,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: busy ? 0.45 : pressed ? 0.7 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: font.mono, fontSize: 12, color: color.paper }}>
+              Or connect an Audiobookshelf server
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }

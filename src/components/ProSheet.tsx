@@ -47,7 +47,7 @@ const INCLUDED: { title: string; body: string }[] = [
   },
   {
     title: 'Themes and covers',
-    body: 'Three more colour schemes, and your own picture for a book whose cover is missing or wrong.',
+    body: 'Five more colour schemes — including true OLED Midnight — and your own picture for a book whose cover is missing or wrong.',
   },
 ];
 

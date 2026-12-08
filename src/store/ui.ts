@@ -31,6 +31,16 @@ type UiState = {
   markCheckoutHintDone: () => void;
 
   /**
+   * Whether the hint pointing at the top-right source switcher has been seen.
+   *
+   * Appears once a remote server is configured so the user knows the top-right
+   * drive pill now cycles between libraries. Dismissed by its own × and also
+   * the moment they tap the pill to switch.
+   */
+  sourceSwitchHintDone: boolean;
+  markSourceSwitchHintDone: () => void;
+
+  /**
    * Whether the checked-out tray is shut down to its header row.
    *
    * A preference rather than screen state, for the same reason the active
@@ -82,6 +92,13 @@ export const useUi = create<UiState>((set) => ({
     void setSetting(SETTING_KEYS.checkoutHintDone, '1').catch(() => {});
   },
 
+  sourceSwitchHintDone: false,
+  markSourceSwitchHintDone: () => {
+    if (useUi.getState().sourceSwitchHintDone) return;
+    set({ sourceSwitchHintDone: true });
+    void setSetting(SETTING_KEYS.sourceSwitchHintDone, '1').catch(() => {});
+  },
+
   trayCollapsed: false,
   setTrayCollapsed: (value) => {
     set({ trayCollapsed: value });
@@ -112,6 +129,12 @@ export const useUi = create<UiState>((set) => ({
       if (hint === '1') set({ checkoutHintDone: true });
     } catch {
       // Showing the hint once more is a smaller cost than hiding it wrongly.
+    }
+    try {
+      const sourceHint = await getSetting(SETTING_KEYS.sourceSwitchHintDone);
+      if (sourceHint === '1') set({ sourceSwitchHintDone: true });
+    } catch {
+      // Same trade as the checkout hint above.
     }
     try {
       const tray = await getSetting(SETTING_KEYS.trayCollapsed);

@@ -13,10 +13,12 @@ import { Slip } from './Slip';
 import { MINI_PLAYER_COLLAPSED_HEIGHT, MINI_PLAYER_HEIGHT } from './MiniPlayer';
 import { useLibrary } from '@/store/library';
 import { usePlayer } from '@/store/player';
+import { useTheme } from '@/store/theme';
 import { useUi } from '@/store/ui';
 import { space } from '@/theme/tokens';
 
 export function GlobalSlip() {
+  useTheme((s) => s.version);
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const slip = useLibrary((s) => s.slip);

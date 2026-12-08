@@ -10,9 +10,11 @@
 
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
 import { AbsError, isCleartextToPublicHost, type AbsLibrary } from '@/lib/abs/client';
 import { describeAbsError, describeServerVersion } from '@/lib/abs/errors';
 import { useSources, type ConnectForm, type TestResult } from '@/store/sources';
+import { useUi } from '@/store/ui';
 import type { Source } from '@/db/sources';
 import { relativeTime } from '@/lib/format';
 import { color, font, radius, space, TOUCH } from '@/theme/tokens';
@@ -147,6 +149,7 @@ function ConnectPanel({ onDone }: { onDone: () => void }) {
   const testConnection = useSources((s) => s.testConnection);
   const saveConnection = useSources((s) => s.saveConnection);
   const pickLibrary = useSources((s) => s.pickLibrary);
+  const refreshCatalogue = useSources((s) => s.refreshCatalogue);
 
   const [form, setForm] = useState<ConnectForm>(EMPTY);
   const [busy, setBusy] = useState(false);
@@ -185,9 +188,13 @@ function ConnectPanel({ onDone }: { onDone: () => void }) {
     void (async () => {
       try {
         const source = await saveConnection(form, tested);
-        // One book library and no choice to make: pick it rather than
-        // showing a list of one.
-        if (tested.libraries.length === 1) await pickLibrary(source.id, tested.libraries[0]);
+        // One book library and no choice to make: pick it and start reading
+        // its catalogue straight away rather than leaving the shelves empty
+        // until someone finds "Check again".
+        if (tested.libraries.length === 1) {
+          await pickLibrary(source.id, tested.libraries[0]);
+          void refreshCatalogue(source.id);
+        }
         setForm(EMPTY);
         setTested(null);
         onDone();
@@ -205,7 +212,7 @@ function ConnectPanel({ onDone }: { onDone: () => void }) {
         label="SERVER URL"
         value={form.serverUrl}
         onChangeText={(serverUrl) => set({ serverUrl })}
-        placeholder="http://192.168.1.90:13378"
+        placeholder="http://192.168.1.x:13378 or https://…"
         keyboard="url"
       />
       {warnCleartext ? (
@@ -292,6 +299,7 @@ function ConnectPanel({ onDone }: { onDone: () => void }) {
 function LibraryPicker({ source }: { source: Source }) {
   const clientFor = useSources((s) => s.clientFor);
   const pickLibrary = useSources((s) => s.pickLibrary);
+  const refreshCatalogue = useSources((s) => s.refreshCatalogue);
   const [libraries, setLibraries] = useState<AbsLibrary[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -336,7 +344,11 @@ function LibraryPicker({ source }: { source: Source }) {
         return (
           <Pressable
             key={library.id}
-            onPress={() => void pickLibrary(source.id, library)}
+            onPress={() => {
+              void pickLibrary(source.id, library).then(() => {
+                void refreshCatalogue(source.id);
+              });
+            }}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             accessibilityLabel={`Use the library ${library.name}`}
@@ -417,6 +429,12 @@ function SourcePanel({ source }: { source: Source }) {
   const refreshCatalogue = useSources((s) => s.refreshCatalogue);
   const refreshing = useSources((s) => s.refreshing[source.id] === true);
   const last = useSources((s) => s.lastRefresh[source.id]);
+  const setActiveSourceId = useUi((s) => s.setActiveSourceId);
+
+  const openInLibrary = () => {
+    setActiveSourceId(source.id);
+    router.back();
+  };
 
   /** What the last catalogue read did, in one line. */
   const refreshLine = (() => {
@@ -473,13 +491,24 @@ function SourcePanel({ source }: { source: Source }) {
       ) : (
         <>
           <LibraryPicker source={source} />
-          <Button
-            label={refreshing ? 'Checking…' : 'Check again'}
-            onPress={() => void refreshCatalogue(source.id)}
-            tone="accent"
-            busy={refreshing}
-            disabled={!source.config.absLibraryId}
-          />
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                label={refreshing ? 'Checking…' : 'Check again'}
+                onPress={() => void refreshCatalogue(source.id)}
+                busy={refreshing}
+                disabled={!source.config.absLibraryId}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                label="Open in library"
+                onPress={openInLibrary}
+                tone="accent"
+                disabled={!source.config.absLibraryId}
+              />
+            </View>
+          </View>
           {refreshLine ? (
             <Message tone={last?.error ? 'bad' : 'ok'} text={refreshLine} />
           ) : null}

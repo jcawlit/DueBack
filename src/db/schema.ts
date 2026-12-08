@@ -123,6 +123,8 @@ export const SETTING_KEYS = {
   themeId: 'ui.themeId',
   /** Whether the "hold a book to check it out" hint has been put away. */
   checkoutHintDone: 'library.checkoutHintDone',
+  /** Whether the "tap top right to switch libraries" hint has been seen. */
+  sourceSwitchHintDone: 'library.sourceSwitchHintDone',
   /**
    * Whether the docked player is shut down to its play button.
    *

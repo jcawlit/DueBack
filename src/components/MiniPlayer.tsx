@@ -14,6 +14,7 @@ import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLibrary, selectBook } from '@/store/library';
 import { usePlayer } from '@/store/player';
+import { useTheme } from '@/store/theme';
 import { useUi } from '@/store/ui';
 import { chapterAt } from '@/data/types';
 import { hoursClock } from '@/lib/format';
@@ -70,6 +71,7 @@ export function useMiniPlayerInset(): number {
 }
 
 export function MiniPlayer() {
+  useTheme((s) => s.version);
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
 

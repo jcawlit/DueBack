@@ -196,14 +196,162 @@ export function tinted(base: Palette, tint: Tint): Palette {
   return out;
 }
 
-export type ThemeId = 'lamplight' | 'frost' | 'ember' | 'orchard';
+export type ThemeId = 'lamplight' | 'midnight' | 'study' | 'frost' | 'ember' | 'velvet';
 
 export type Theme = { id: ThemeId; name: string; note: string; palette: Palette };
+
+type RoleSpec = {
+  /** Base hue (0–360) for ground, panels, borders, and washes. */
+  groundHue: number;
+  /** Saturation multiplier for dark surfaces (0 = neutral/OLED, >1 = richer). */
+  groundSatScale: number;
+  /** Lightness scale for ground/groundDeep/troughDeep (0 = true OLED black). */
+  groundLScale?: number;
+  /** Lightness scale for panel/trough/line/border. */
+  panelLScale?: number;
+  /** Hue & saturation multiplier for the wooden/architectural shelf ledges. */
+  woodHue: number;
+  woodSatScale: number;
+  woodLScale?: number;
+  /** Paper tint: subtle saturation so cards stay crisp rather than muddy. */
+  paperHue: number;
+  paperSatScale: number;
+  /** Primary lamp accent colour. */
+  accent: string;
+  /** Bookmark ribbon & player playhead colour. */
+  ribbon: string;
+  /** Hue for `@character` mentions & stamps. */
+  mentionHue?: number;
+};
+
+const GROUND_KEYS = new Set<string>([
+  'ground',
+  'groundDeep',
+  'troughDeep',
+  'scrim',
+  'scrimSoft',
+  'coverScrim',
+  'coverScrimSoft',
+  'groundWash',
+  'groundWashSoft',
+  'groundWashFaint',
+]);
+
+const PANEL_KEYS = new Set<string>(['panel', 'line', 'border', 'borderSoft', 'trough']);
+
+const WOOD_KEYS = new Set<string>([
+  'wood',
+  'woodHighlight',
+  'woodDeep',
+  'woodEdge',
+  'driveDeep',
+  'driveAccent',
+  'driveInk',
+]);
+
+const PAPER_KEYS = new Set<string>([
+  'paper',
+  'paperCard',
+  'paperCardAlt',
+  'paperRule',
+  'paperSoft',
+  'paperWarm',
+  'paperWarmer',
+  'muted',
+  'faint',
+  'headerSoft',
+  'bookLine',
+  'cardRule',
+  'stampFaded',
+  'inkOnPaper',
+  'inkOnLabel',
+  'inkOnPaperBody',
+  'inkOnPaperSoft',
+  'inkOnPaperFaint',
+  'inkOnPaperPressed',
+  'cardInk',
+  'cardInkSoft',
+]);
+
+const MENTION_KEYS = new Set<string>([
+  'stampOut',
+  'mentionInk',
+  'mentionWash',
+  'mentionWashOn',
+  'mentionDeep',
+  'mentionWashFaint',
+]);
+
+/**
+ * Builds a cohesive dark-ground palette where surfaces, shelves, paper and
+ * accents can each take their own character while preserving contrast ratios
+ * and alpha washes from `LAMPLIGHT`.
+ */
+function craft(base: Palette, spec: RoleSpec): Palette {
+  const out = { ...base };
+  const groundL = spec.groundLScale ?? 1;
+  const panelL = spec.panelLScale ?? 1;
+  const woodL = spec.woodLScale ?? 1;
+
+  for (const key of Object.keys(out) as (keyof Palette)[]) {
+    if (FIXED.includes(key)) continue;
+    const hsl = parse(out[key]);
+    if (!hsl) continue;
+
+    if (GROUND_KEYS.has(key)) {
+      const nextL =
+        key === 'ground' || key === 'groundDeep' || key === 'troughDeep'
+          ? hsl.l * groundL
+          : hsl.l * Math.min(1, groundL + 0.25);
+      out[key] = format({
+        ...hsl,
+        h: spec.groundHue,
+        s: Math.max(0, Math.min(1, hsl.s * spec.groundSatScale)),
+        l: Math.max(0, Math.min(1, nextL)),
+      });
+    } else if (PANEL_KEYS.has(key)) {
+      out[key] = format({
+        ...hsl,
+        h: spec.groundHue,
+        s: Math.max(0, Math.min(1, hsl.s * spec.groundSatScale)),
+        l: Math.max(0, Math.min(1, hsl.l * panelL)),
+      });
+    } else if (WOOD_KEYS.has(key)) {
+      out[key] = format({
+        ...hsl,
+        h: spec.woodHue,
+        s: Math.max(0, Math.min(1, hsl.s * spec.woodSatScale)),
+        l: Math.max(0, Math.min(1, hsl.l * woodL)),
+      });
+    } else if (PAPER_KEYS.has(key)) {
+      out[key] = format({
+        ...hsl,
+        h: spec.paperHue,
+        s: Math.max(0, Math.min(1, hsl.s * spec.paperSatScale)),
+      });
+    } else if (MENTION_KEYS.has(key) && spec.mentionHue !== undefined) {
+      out[key] = format({
+        ...hsl,
+        h: spec.mentionHue,
+      });
+    }
+  }
+
+  out.accent = spec.accent;
+  const accent = parse(spec.accent);
+  if (accent) out.accentGlow = format({ ...accent, a: 0.24 });
+
+  out.ribbon = spec.ribbon;
+  out.stampBack = spec.ribbon;
+
+  return out;
+}
 
 /**
  * The schemes, in the order Settings lists them.
  *
- * A seasonal one is a tint and a lamp colour; adding another is four lines.
+ * Each one is a distinct listening room — not a subtle hue shift on the same
+ * brown — while preserving contrast ratios, alpha washes, and semantic colours.
  */
 export const THEMES: Theme[] = [
   {
@@ -213,22 +361,99 @@ export const THEMES: Theme[] = [
     palette: LAMPLIGHT,
   },
   {
+    id: 'midnight',
+    name: 'Midnight',
+    note: 'True OLED black for dark rooms, charcoal shelves, moonlight gold.',
+    palette: craft(LAMPLIGHT, {
+      groundHue: 225,
+      groundSatScale: 0.28,
+      groundLScale: 0,
+      panelLScale: 0.62,
+      woodHue: 222,
+      woodSatScale: 0.3,
+      woodLScale: 0.68,
+      paperHue: 45,
+      paperSatScale: 0.22,
+      accent: '#e6c87a',
+      ribbon: '#d44b3e',
+      mentionHue: 220,
+    }),
+  },
+  {
+    id: 'study',
+    name: 'Reading Room',
+    note: 'Banker’s-lamp green, deep pine shelves, antique brass.',
+    palette: craft(LAMPLIGHT, {
+      groundHue: 158,
+      groundSatScale: 1.35,
+      groundLScale: 0.92,
+      panelLScale: 0.96,
+      woodHue: 155,
+      woodSatScale: 0.9,
+      woodLScale: 0.85,
+      paperHue: 52,
+      paperSatScale: 0.52,
+      accent: '#e4be55',
+      ribbon: '#d45a3b',
+      mentionHue: 175,
+    }),
+  },
+  {
     id: 'frost',
     name: 'Frost',
-    note: 'Winter. Cold slate, a pale lamp.',
-    palette: tinted(LAMPLIGHT, { hueShift: 185, satScale: 0.72, accent: '#7fb2d9' }),
+    note: 'Midnight navy, steel shelves, crisp glacier blue.',
+    palette: craft(LAMPLIGHT, {
+      groundHue: 214,
+      groundSatScale: 1.55,
+      groundLScale: 0.95,
+      panelLScale: 1.0,
+      woodHue: 212,
+      woodSatScale: 1.05,
+      woodLScale: 0.9,
+      paperHue: 212,
+      paperSatScale: 0.55,
+      accent: '#6ec6ff',
+      ribbon: '#e05858',
+      mentionHue: 252,
+    }),
   },
   {
     id: 'ember',
     name: 'Ember',
-    note: 'Autumn. Deeper reds, a low fire.',
-    palette: tinted(LAMPLIGHT, { hueShift: -18, satScale: 1.18, accent: '#e2703a' }),
+    note: 'Oxblood mahogany, rose parchment, firelight copper.',
+    palette: craft(LAMPLIGHT, {
+      groundHue: 350,
+      groundSatScale: 1.45,
+      groundLScale: 0.95,
+      panelLScale: 0.98,
+      woodHue: 352,
+      woodSatScale: 1.15,
+      woodLScale: 0.92,
+      paperHue: 14,
+      paperSatScale: 0.72,
+      accent: '#ff7849',
+      ribbon: '#e8a23a',
+      mentionHue: 325,
+    }),
   },
   {
-    id: 'orchard',
-    name: 'Orchard',
-    note: 'Spring. Green shade, afternoon light.',
-    palette: tinted(LAMPLIGHT, { hueShift: 86, satScale: 0.8, accent: '#d8c24a' }),
+    id: 'velvet',
+    name: 'Velvet',
+    note: 'Deep aubergine plum, dusk shelves, warm orchid.',
+    palette: craft(LAMPLIGHT, {
+      groundHue: 274,
+      groundSatScale: 1.35,
+      groundLScale: 0.96,
+      panelLScale: 1.02,
+      woodHue: 272,
+      woodSatScale: 0.92,
+      woodLScale: 0.94,
+      paperHue: 280,
+      paperSatScale: 0.45,
+      accent: '#c792ea',
+      ribbon: '#e05a7a',
+      mentionHue: 292,
+    }),
   },
 ];
 

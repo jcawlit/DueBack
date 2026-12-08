@@ -9,8 +9,10 @@
 
 import { ProSheet } from './ProSheet';
 import { usePro } from '@/store/pro';
+import { useTheme } from '@/store/theme';
 
 export function GlobalProSheet() {
+  useTheme((s) => s.version);
   const open = usePro((s) => s.sheetOpen);
   const price = usePro((s) => s.price);
   const buying = usePro((s) => s.buying);

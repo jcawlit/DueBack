@@ -392,7 +392,7 @@ export default function AbsBookScreen() {
           <Text
             style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.faint }}
           >
-            SERVER DETAILS (TESTING)
+            SERVER DETAILS
           </Text>
 
           <Text style={{ fontFamily: font.mono, fontSize: 11, color: color.muted }}>

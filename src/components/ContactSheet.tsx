@@ -45,18 +45,22 @@ function footer(): string {
 
 export function ContactSheet({
   visible,
+  initialKind = 'bug',
   onClose,
 }: {
   visible: boolean;
+  initialKind?: Kind;
   onClose: () => void;
 }) {
-  const [kind, setKind] = useState<Kind>('bug');
+  const [overrideKind, setOverrideKind] = useState<Kind | null>(null);
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
 
+  const kind = overrideKind ?? initialKind;
   const chosen = KINDS.find((k) => k.key === kind)!;
 
   const close = () => {
+    setOverrideKind(null);
     setMessage('');
     setFailed(false);
     onClose();
@@ -120,7 +124,7 @@ export function ContactSheet({
                   return (
                     <Pressable
                       key={option.key}
-                      onPress={() => setKind(option.key)}
+                      onPress={() => setOverrideKind(option.key)}
                       accessibilityRole="button"
                       accessibilityState={{ selected: active }}
                       style={({ pressed }) => ({

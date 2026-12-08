@@ -152,7 +152,7 @@ export default function SettingsScreen() {
   const loadSources = useSources((s) => s.load);
 
   const [editingBudget, setEditingBudget] = useState(false);
-  const [contacting, setContacting] = useState(false);
+  const [contactKind, setContactKind] = useState<'bug' | 'idea' | null>(null);
   /*
    * The unlock field, and whether it has just been refused.
    *
@@ -614,26 +614,29 @@ export default function SettingsScreen() {
                 })}
               >
                 {/*
-                  Three swatches rather than a name alone: a scheme is the
-                  ground it sits on, the paper on top of it and the lamp,
-                  and those three say more than any word for a colour.
+                  Four swatches: ground, shelf wood, paper, and the lamp
+                  accent — so each room's full character is visible at a glance
+                  before you tap it.
                 */}
                 <View style={{ flexDirection: 'row' }}>
-                  {[theme.palette.ground, theme.palette.paper, theme.palette.accent].map(
-                    (swatch, i) => (
-                      <View
-                        key={swatch + i}
-                        style={{
-                          width: 16,
-                          height: 28,
-                          backgroundColor: swatch,
-                          borderWidth: 1,
-                          borderColor: color.border,
-                          marginLeft: i === 0 ? 0 : -1,
-                        }}
-                      />
-                    ),
-                  )}
+                  {[
+                    theme.palette.ground,
+                    theme.palette.wood,
+                    theme.palette.paper,
+                    theme.palette.accent,
+                  ].map((swatch, i) => (
+                    <View
+                      key={swatch + i}
+                      style={{
+                        width: 14,
+                        height: 30,
+                        backgroundColor: swatch,
+                        borderWidth: 1,
+                        borderColor: color.border,
+                        marginLeft: i === 0 ? 0 : -1,
+                      }}
+                    />
+                  ))}
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontFamily: font.serif, fontSize: 16, color: color.paper }}>
@@ -722,22 +725,28 @@ export default function SettingsScreen() {
 
         <View style={{ gap: space.sm }}>
           <Text style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.faint }}>
-            CONTACT
+            LISTENING
+          </Text>
+          <Row
+            label="Listening statistics"
+            detail="Hours, streaks, and what you have spent them on"
+            onPress={() => router.push('/stats')}
+          />
+        </View>
+
+        <View style={{ gap: space.sm }}>
+          <Text style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.faint }}>
+            CONTACT & ABOUT
           </Text>
           <Row
             label="Report a problem"
             detail="Something went wrong, or did not work the way it reads"
-            onPress={() => setContacting(true)}
+            onPress={() => setContactKind('bug')}
           />
           <Row
             label="Ask for something"
             detail="A feature, or a change to one"
-            onPress={() => setContacting(true)}
-          />
-          <Row
-            label="Listening"
-            detail="Hours, streaks, and what you have spent them on"
-            onPress={() => router.push('/stats')}
+            onPress={() => setContactKind('idea')}
           />
           <Row
             label="Scan report"
@@ -764,7 +773,11 @@ export default function SettingsScreen() {
         </Text>
       </ScrollView>
 
-      <ContactSheet visible={contacting} onClose={() => setContacting(false)} />
+      <ContactSheet
+        visible={contactKind !== null}
+        initialKind={contactKind ?? 'bug'}
+        onClose={() => setContactKind(null)}
+      />
 
       <BudgetSheet
         visible={editingBudget}

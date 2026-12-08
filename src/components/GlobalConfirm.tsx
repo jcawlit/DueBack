@@ -8,8 +8,10 @@
 
 import { ConfirmSheet } from './ConfirmSheet';
 import { useLibrary } from '@/store/library';
+import { useTheme } from '@/store/theme';
 
 export function GlobalConfirm() {
+  useTheme((s) => s.version);
   const confirm = useLibrary((s) => s.confirm);
   const books = useLibrary((s) => s.books);
   const returnBook = useLibrary((s) => s.returnBook);
