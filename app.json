@@ -19,7 +19,7 @@
     },
     "android": {
       "package": "com.dueback.audiobooks",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#1b1410",
         "foregroundImage": "./assets/adaptive-icon-foreground.png",
@@ -83,7 +83,10 @@
         {
           "//": "expo-iap's Android artifacts are built with Kotlin 2.1.20 and will not be consumed by the version Expo SDK 57 defaults to. Required by the library, not a preference: see https://openiap.dev/docs/setup/expo. Play Billing comes from the library at 9.1.0 and must not be pinned down separately.",
           "android": {
-            "kotlinVersion": "2.1.20"
+            "kotlinVersion": "2.1.20",
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class expo.modules.duebackaudio.** { *; }\n-keep class expo.modules.iap.** { *; }\n-keep class com.android.billingclient.** { *; }"
           }
         }
       ]
