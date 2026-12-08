@@ -19,7 +19,7 @@
     },
     "android": {
       "package": "com.dueback.audiobooks",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#1b1410",
         "foregroundImage": "./assets/adaptive-icon-foreground.png",

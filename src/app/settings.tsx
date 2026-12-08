@@ -20,8 +20,9 @@ import { color, font, radius, space, TOUCH } from '@/theme/tokens';
 import { useTheme } from '@/store/theme';
 import { THEMES } from '@/theme/palettes';
 import { ProTag } from '@/components/ProTag';
-import { canUseTheme } from '@/lib/pro';
-import { UNLOCK_AVAILABLE, usePro } from '@/store/pro';
+import { canUseTheme, effectiveBudgetGB } from '@/lib/pro';
+import { UNLOCK_AVAILABLE, useGate, usePro } from '@/store/pro';
+import { bytesToGB, gbToBytes } from '@/lib/library/budget';
 import { useMiniPlayerInset } from '@/components/MiniPlayer';
 import { ChevronLeft } from '@/components/icons';
 import { ScanProgressBar } from '@/components/FirstRun';
@@ -147,7 +148,10 @@ export default function SettingsScreen() {
   const pushingToDrive = useLibrary((s) => s.pushingToDrive);
   const books = useLibrary((s) => s.books);
   const refresh = useLibrary((s) => s.refresh);
-  const budgetBytes = useLibrary((s) => s.budgetBytes);
+  const storedBudgetBytes = useLibrary((s) => s.budgetBytes);
+  const budgetBytes = useGate((e) =>
+    gbToBytes(effectiveBudgetGB(e, bytesToGB(storedBudgetBytes))),
+  );
   const setBudgetBytes = useLibrary((s) => s.setBudgetBytes);
   const loadSources = useSources((s) => s.load);
 

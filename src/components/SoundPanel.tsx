@@ -111,7 +111,10 @@ export function SoundPanel({
                * nothing to sell somebody whose phone cannot do it.
                */
               <Pressable
-                onPress={() => openProSheet('sound')}
+                onPress={() => {
+                  onClose();
+                  openProSheet('sound');
+                }}
                 accessibilityRole="button"
                 style={({ pressed }) => ({
                   flexDirection: 'row',
@@ -151,11 +154,18 @@ export function SoundPanel({
                   // and nobody should be asked to pay to turn something off.
                   const locked = !pro && preset.name !== 'off';
                   const active = settings.preset === preset.name;
-                  const disabled = locked || (nothing && preset.name !== 'off');
+                  const disabled = nothing && preset.name !== 'off';
                   return (
                     <Pressable
                       key={preset.name}
-                      onPress={() => onPreset(preset.name)}
+                      onPress={() => {
+                        if (locked) {
+                          onClose();
+                          openProSheet('sound');
+                          return;
+                        }
+                        onPreset(preset.name);
+                      }}
                       disabled={disabled}
                       accessibilityRole="button"
                       accessibilityState={{ selected: active, disabled }}

@@ -75,3 +75,33 @@ export function safDisplayName(rawName: string): string {
   // A bare `VOLUME:` is the drive's own root; show the volume id itself.
   return rest.length > 0 ? rest : volume;
 }
+
+const CLOUD_PROVIDERS: [RegExp, string][] = [
+  [/^com\.google\.android\.apps\.docs\.storage(?:\.|$)/i, 'Google Drive'],
+  [/^com\.microsoft\.skydrive(?:\.|$)|onedrive/i, 'OneDrive'],
+  [/^com\.dropbox\./i, 'Dropbox'],
+  [/^com\.box\.android(?:\.|$)/i, 'Box'],
+  [/^(?:org|com)\.nextcloud(?:\.|$)/i, 'Nextcloud'],
+  [/^com\.owncloud(?:\.|$)/i, 'ownCloud'],
+  [/^com\.pcloud(?:\.|$)/i, 'pCloud'],
+  [/^mega\.privacy(?:\.|$)/i, 'MEGA'],
+];
+
+/**
+ * Returns the cloud service's display name if `uri` comes from a cloud
+ * Android DocumentsProvider (such as Google Drive), or `null` for local
+ * storage, USB/SD volumes, and non-content URIs.
+ *
+ * Cloud SAF providers expose opaque document IDs without file extensions,
+ * serve non-seekable streams, and reject writes — so pointing a library root
+ * or folder import at one stalls or errors out.
+ */
+export function unsupportedCloudProvider(uri: string): string | null {
+  const match = /^content:\/\/([^/]+)/i.exec(uri.trim());
+  if (!match) return null;
+  const authority = match[1];
+  for (const [pattern, name] of CLOUD_PROVIDERS) {
+    if (pattern.test(authority)) return name;
+  }
+  return null;
+}

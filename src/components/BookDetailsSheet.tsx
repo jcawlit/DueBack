@@ -78,6 +78,11 @@ export function BookDetailsSheet({
   const coverCorrected = override?.coverFile !== null && override?.coverFile !== undefined;
   const canPick = useGate(canPickCover);
   const openProSheet = usePro((st) => st.openSheet);
+  const unlockCover = () => {
+    // Dismiss this Modal first so GlobalProSheet does not render behind it.
+    onClose();
+    openProSheet('cover');
+  };
   const anything = corrected.length > 0 || coverCorrected;
 
   /*
@@ -220,7 +225,7 @@ export function BookDetailsSheet({
                     <View style={{ flex: 1, gap: 8, paddingTop: 2 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                         <Text style={LABEL}>COVER</Text>
-                        {canPick ? null : <ProTag onPress={() => openProSheet('cover')} />}
+                        {canPick ? null : <ProTag onPress={unlockCover} />}
                       </View>
                       {/*
                         Correcting the *text* of a badly tagged book is repair
@@ -229,7 +234,7 @@ export function BookDetailsSheet({
                         difference is legible rather than mysterious.
                       */}
                       <Pressable
-                        onPress={canPick ? onPickCover : () => openProSheet('cover')}
+                        onPress={canPick ? onPickCover : unlockCover}
                         accessibilityRole="button"
                         accessibilityLabel={
                           canPick

@@ -3,10 +3,12 @@
  * never re-render the shelves.
  */
 
+import { Alert } from 'react-native';
 import { create } from 'zustand';
 import { forgetPlaceholderDriveBooks } from '@/db/books';
 import { removeCover } from '@/lib/files/covers';
 import { isReachable, pickLibraryRoot } from '@/lib/files/access';
+import { unsupportedCloudProvider } from '@/lib/files/safNames';
 import { scanLibrary, type ScanProgress, type ScanResult } from '@/lib/scan/scanner';
 import { setScanning } from '@/lib/scanBusy';
 import { useLibrary } from './library';
@@ -78,6 +80,17 @@ export const useScan = create<ScanState>((set, get) => ({
     const previousRoot = useLibrary.getState().libraryRoot;
     const root = await pickLibraryRoot();
     if (!root) return;
+
+    const cloud = unsupportedCloudProvider(root.uri);
+    if (cloud) {
+      const message =
+        `${cloud} isn't supported as a library folder. Android's folder picker shows cloud drives, ` +
+        'but they cannot be scanned offline or copied from reliably. Pick a folder on a USB drive ' +
+        'or this phone instead, or connect an Audiobookshelf server in Settings.';
+      set({ error: message });
+      Alert.alert(`${cloud} isn't supported`, message);
+      return;
+    }
     // Say something the instant the picker closes. Saving the root checks that
     // it is readable, which on a large drive is a wait of its own.
     set({ preparing: true, progress: OPENING_PROGRESS });

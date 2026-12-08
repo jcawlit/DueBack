@@ -11,7 +11,7 @@ import { INCOMPLETE_MARKER, isIncompleteMarker } from '@/lib/library/grouping';
 import { isSupportedAudio } from '@/lib/metadata';
 import { orderImportedParts } from '@/lib/library/importOrder';
 import { safeLocalName } from './localNames';
-import { safDisplayName } from './safNames';
+import { safDisplayName, unsupportedCloudProvider } from './safNames';
 
 /** Imported audio lives here, beside `books/` and `books-tmp/`. */
 export const IMPORTS_DIR = 'imported';
@@ -108,10 +108,13 @@ export async function importBookFromFile(onProgress?: ImportProgress): Promise<I
 
   const pickedName = picked ? safDisplayName(picked.name) : '';
   if (!picked || !isSupportedAudio(pickedName)) {
+    const cloud = picked ? unsupportedCloudProvider(picked.uri) : null;
     return {
       ok: false,
-      reason: 'no-audio',
-      message: 'That file is not an .m4b, .m4a or .mp3.',
+      reason: cloud ? 'failed' : 'no-audio',
+      message: cloud
+        ? `${cloud} files can't be imported directly through Android's picker. Download the file to your phone first, or connect an Audiobookshelf server in Settings.`
+        : 'That file is not an .m4b, .m4a or .mp3.',
     };
   }
 
@@ -197,6 +200,17 @@ export async function importBookFromFolder(onProgress?: ImportProgress): Promise
     return { ok: false, reason: 'cancelled', message: 'Nothing added.' };
   }
   if (!dir) return { ok: false, reason: 'cancelled', message: 'Nothing added.' };
+
+  const cloud = unsupportedCloudProvider(dir.uri);
+  if (cloud) {
+    return {
+      ok: false,
+      reason: 'failed',
+      message:
+        `${cloud} folders can't be imported directly through Android's picker. ` +
+        'Download the files to your phone first, or connect an Audiobookshelf server in Settings.',
+    };
+  }
 
   let audio: { uri: string; name: string }[] = [];
   try {

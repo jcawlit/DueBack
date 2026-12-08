@@ -28,8 +28,9 @@ import { useUi } from '@/store/ui';
 import { switchableSources, useSources } from '@/store/sources';
 import { USB_SOURCE_ID } from '@/db/sources';
 import { useMiniPlayerInset } from '@/components/MiniPlayer';
-import { allowedSort } from '@/lib/pro';
+import { allowedSort, effectiveBudgetGB } from '@/lib/pro';
 import { useGate } from '@/store/pro';
+import { bytesToGB, gbToBytes } from '@/lib/library/budget';
 import { safFolderPath } from '@/lib/files/safNames';
 import {
   buildShelves,
@@ -98,7 +99,10 @@ export default function LibraryScreen() {
   const storedSort = useLibrary((s) => s.sort);
   const sort = useGate((e) => allowedSort(e, storedSort));
   const setSort = useLibrary((s) => s.setSort);
-  const budgetBytes = useLibrary((s) => s.budgetBytes);
+  const storedBudgetBytes = useLibrary((s) => s.budgetBytes);
+  const budgetBytes = useGate((e) =>
+    gbToBytes(effectiveBudgetGB(e, bytesToGB(storedBudgetBytes))),
+  );
   const libraryRoot = useLibrary((s) => s.libraryRoot);
   const driveConnected = useLibrary((s) => s.driveConnected);
   const libraryOnDevice = useLibrary((s) => s.libraryOnDevice);

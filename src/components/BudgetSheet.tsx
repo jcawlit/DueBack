@@ -110,6 +110,12 @@ export function BudgetSheet({
     setDraft(null);
     onCancel();
   };
+  const unlockPro = () => {
+    // Close this Modal first: on Android a root-mounted Modal (`GlobalProSheet`)
+    // otherwise opens behind the currently visible Modal.
+    cancel();
+    openProSheet('budget');
+  };
   const save = (next: number) => {
     setDraft(null);
     onSave(next);
@@ -198,7 +204,7 @@ export function BudgetSheet({
               onPress={() => {
                 const next = nextBudgetGB(draftGB);
                 if (next > ceilingGB) {
-                  openProSheet('budget');
+                  unlockPro();
                   return;
                 }
                 setDraft(next);
@@ -209,7 +215,7 @@ export function BudgetSheet({
 
           {capped ? (
             <Pressable
-              onPress={() => openProSheet('budget')}
+              onPress={unlockPro}
               accessibilityRole="button"
               style={({ pressed }) => ({
                 flexDirection: 'row',
@@ -236,15 +242,18 @@ export function BudgetSheet({
           <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
             {BUDGET_PRESETS_GB.map((preset) => {
               const active = preset === draftGB;
+              const locked = preset > ceilingGB;
               return (
                 <Pressable
                   key={preset}
-                  onPress={() =>
-                    preset > ceilingGB ? openProSheet('budget') : setDraft(preset)
-                  }
+                  onPress={() => (locked ? unlockPro() : setDraft(preset))}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  accessibilityLabel={`${preset} gigabytes`}
+                  accessibilityLabel={
+                    locked
+                      ? `${preset} gigabytes. Part of Due Back Pro.`
+                      : `${preset} gigabytes`
+                  }
                   style={({ pressed }) => ({
                     minHeight: 36,
                     paddingHorizontal: space.md,
@@ -257,6 +266,7 @@ export function BudgetSheet({
                       : pressed
                         ? color.pressWash
                         : 'transparent',
+                    opacity: locked ? 0.5 : 1,
                   })}
                 >
                   <Text
