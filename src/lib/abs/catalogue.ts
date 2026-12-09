@@ -13,6 +13,7 @@ import { hasValidCoverFile } from '@/lib/files/access';
 import { isImageBytes } from '@/lib/files/coverNames';
 import { storeCover } from '@/lib/files/covers';
 import {
+  adoptBulkServerProgress,
   loadRemoteDetail,
   remoteBooksForCovers,
   saveRemoteDetail,
@@ -43,6 +44,24 @@ export async function pullCatalogue(
 ): Promise<CatalogueChange> {
   const raw = await client.libraryItems(libraryId);
   return upsertCatalogue(sourceId, catalogueEntries(raw));
+}
+
+/**
+ * Pulls listening progress for every book on the server in one `/api/me` call
+ * so shelf progress badges and finished tags appear without opening each book.
+ * Best-effort: returns 0 if the endpoint fails or has nothing newer.
+ */
+export async function pullProgress(
+  client: AbsClient,
+  sourceId: string,
+): Promise<number> {
+  try {
+    const progress = await client.allProgress();
+    return await adoptBulkServerProgress(sourceId, progress);
+  } catch (error) {
+    console.warn(`[abs] bulk progress sync for ${sourceId} failed`, error);
+    return 0;
+  }
 }
 
 /**

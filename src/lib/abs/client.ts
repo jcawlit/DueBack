@@ -482,6 +482,11 @@ export type AbsClient = {
   cover(itemId: string, width?: number): Promise<Uint8Array>;
   /** Where the server thinks the listener is, or null if it has no record. */
   progress(itemId: string): Promise<AbsProgress | null>;
+  /**
+   * Every book progress record the server holds for this account, keyed by
+   * `libraryItemId`. One request for the whole shelf rather than one per book.
+   */
+  allProgress(): Promise<Map<string, AbsProgress>>;
   /** Tells the server where the listener now is. */
   pushProgress(
     itemId: string,
@@ -683,6 +688,34 @@ export function createClient(options: ClientOptions): AbsClient {
         isFinished: body.isFinished === true,
         duration: Number.isFinite(Number(body.duration)) ? Number(body.duration) : 0,
       };
+    },
+
+    async allProgress() {
+      const response = await send('/api/me', { method: 'GET' });
+      if (!response.ok) await fail(response, 'Read listening progress');
+      const body = await readJson(response, 'Read listening progress');
+      const rawList = Array.isArray(body.mediaProgress)
+        ? body.mediaProgress
+        : Array.isArray(obj(body.user).mediaProgress)
+          ? (obj(body.user).mediaProgress as unknown[])
+          : [];
+      const out = new Map<string, AbsProgress>();
+      for (const entry of rawList) {
+        const rec = obj(entry);
+        // Skip podcast episode rows; book progress carries no episodeId.
+        if (str(rec.episodeId)) continue;
+        const itemId = str(rec.libraryItemId);
+        const currentTime = Number(rec.currentTime);
+        const lastUpdate = Number(rec.lastUpdate);
+        if (!itemId || !Number.isFinite(currentTime) || !Number.isFinite(lastUpdate)) continue;
+        out.set(itemId, {
+          currentTime,
+          lastUpdate,
+          isFinished: rec.isFinished === true,
+          duration: Number.isFinite(Number(rec.duration)) ? Number(rec.duration) : 0,
+        });
+      }
+      return out;
     },
 
     async pushProgress(itemId, place) {

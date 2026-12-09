@@ -28,7 +28,7 @@ import { useSound } from '@/store/sound';
 import { LampGlow } from '@/components/LampGlow';
 import {
   ChevronDown,
-  ChevronLeft,
+  ChevronRight,
   ContentsIcon,
   PencilIcon,
   SoundIcon,
@@ -229,57 +229,82 @@ export default function PlayerScreen() {
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
+          gap: space.sm,
         }}
       >
         {/*
-          Two ways out, going to different places. Back is the book this is
-          — its notes, its characters, its card — because that is where you
-          came from. Down is out of the book altogether, to the shelves.
+          Two unambiguous exits: down to the shelves on the left, over to this
+          book's notes, characters and chapters on the right. The title sits
+          between them so a cover without legible type still names what is
+          playing, and tapping it opens the book as well.
         */}
         <Pressable
-          /*
-           * `navigate`, not `push`. Push stacks a second copy of the book
-           * on top of the player, so going back from it returns to the
-           * player and the two trap each other — which is exactly what
-           * happened once a server book arrived from a different screen.
-           * Navigate returns to the book already in the stack.
-           */
-          onPress={() => router.navigate(`/book/${book.id}`)}
+          onPress={() => router.navigate('/')}
           accessibilityRole="button"
-          accessibilityLabel="Back to the book"
+          accessibilityLabel="Back to the library"
           style={({ pressed }) => ({
             flexDirection: 'row',
             alignItems: 'center',
-            gap: space.sm,
+            gap: 4,
             minHeight: TOUCH,
             paddingHorizontal: 8,
             opacity: pressed ? 0.6 : 1,
           })}
         >
-          <ChevronLeft />
+          <ChevronDown />
           <Text style={{ fontFamily: font.mono, fontSize: 12, color: color.muted }}>
-            to book
+            Library
           </Text>
         </Pressable>
+
         <Pressable
-          /*
-           * Down is out of here, to wherever you came from — the book if
-           * you arrived from it, the shelves if you arrived from the mini
-           * player. `navigate` on the left always reaches the book, so
-           * this one does not need to be a second route to the same place.
-           */
-          onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))}
+          onPress={() => router.navigate(`/book/${book.id}`)}
           accessibilityRole="button"
-          accessibilityLabel="Back to where you were"
+          accessibilityLabel={`Open ${book.title}`}
           style={({ pressed }) => ({
-            width: TOUCH,
+            flex: 1,
+            minWidth: 0,
             minHeight: TOUCH,
             alignItems: 'center',
             justifyContent: 'center',
             opacity: pressed ? 0.6 : 1,
           })}
         >
-          <ChevronDown />
+          <Text
+            numberOfLines={1}
+            style={{
+              fontFamily: font.mono,
+              fontSize: 11,
+              color: color.faint,
+              textAlign: 'center',
+            }}
+          >
+            {book.title}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          /*
+           * `navigate`, not `push`. Push stacks a second copy of the book
+           * on top of the player, so going back from it returns to the
+           * player and the two trap each other.
+           */
+          onPress={() => router.navigate(`/book/${book.id}`)}
+          accessibilityRole="button"
+          accessibilityLabel="Open book details, notes and chapters"
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            minHeight: TOUCH,
+            paddingHorizontal: 8,
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <Text style={{ fontFamily: font.mono, fontSize: 12, color: color.accent }}>
+            Book
+          </Text>
+          <ChevronRight stroke={color.accent} />
         </Pressable>
       </View>
 

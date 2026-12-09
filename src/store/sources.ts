@@ -23,7 +23,7 @@ import {
   type AbsSession,
 } from '@/lib/abs/client';
 import { forgetTokens, loadTokens, saveTokens } from '@/lib/abs/tokens';
-import { pullCatalogue, pullCovers } from '@/lib/abs/catalogue';
+import { pullCatalogue, pullCovers, pullProgress } from '@/lib/abs/catalogue';
 import { describeAbsError } from '@/lib/abs/errors';
 import type { CatalogueChange } from '@/db/remoteBooks';
 import {
@@ -79,10 +79,15 @@ type SourcesState = {
   /** What the last refresh of each source did, or why it could not. */
   lastRefresh: Record<string, { at: string; change?: CatalogueChange; error?: string }>;
   /**
-   * Re-reads a source's catalogue and then its missing covers.
+   * Re-reads a source's catalogue, bulk listening progress, and missing covers.
    * Returns true when the catalogue landed.
    */
   refreshCatalogue: (sourceId: string) => Promise<boolean>;
+  /**
+   * Lightweight best-effort sync of `/api/me` listening progress for a server
+   * source, throttled so switching views or foregrounding never spams it.
+   */
+  syncProgress: (sourceId: string) => Promise<void>;
 };
 
 export const useSources = create<SourcesState>((set, get) => ({
@@ -240,6 +245,10 @@ export const useSources = create<SourcesState>((set, get) => ({
       if (!client) throw new AbsError('auth', 'No stored credentials. Sign in again.', 401);
 
       const change = await pullCatalogue(client, sourceId, libraryId);
+      // Pull account progress before notifying the shelves so % badges and
+      // DONE stamps appear immediately on the first paint.
+      await pullProgress(client, sourceId);
+      lastProgressSync.set(sourceId, Date.now());
       const lastSeenAt = await touchSource(sourceId);
       set((s) => ({
         sources: s.sources.map((x) => (x.id === sourceId ? { ...x, lastSeenAt } : x)),
@@ -272,6 +281,19 @@ export const useSources = create<SourcesState>((set, get) => ({
     }
   },
 
+  syncProgress: async (sourceId) => {
+    const now = Date.now();
+    const last = lastProgressSync.get(sourceId) ?? 0;
+    if (now - last < PROGRESS_SYNC_COOLDOWN_MS) return;
+    const source = get().sources.find((s) => s.id === sourceId);
+    if (!source || source.kind !== 'abs' || source.config.needsSignIn) return;
+    lastProgressSync.set(sourceId, now);
+    const client = await get().clientFor(sourceId).catch(() => null);
+    if (!client) return;
+    const adopted = await pullProgress(client, sourceId);
+    if (adopted > 0) await onCatalogueChanged?.();
+  },
+
   clientFor: async (sourceId) => {
     const source = await getSource(sourceId);
     if (!source || source.kind !== 'abs') return null;
@@ -299,6 +321,9 @@ export const useSources = create<SourcesState>((set, get) => ({
 
 /** Sources that asked for another refresh while one was already running. */
 const pendingRefresh = new Set<string>();
+/** Minimum gap between quiet background `/api/me` progress checks per source. */
+const PROGRESS_SYNC_COOLDOWN_MS = 60_000;
+const lastProgressSync = new Map<string, number>();
 
 /**
  * How this store tells the library store that the books have changed.

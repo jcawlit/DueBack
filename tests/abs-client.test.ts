@@ -353,3 +353,35 @@ describe('authorize', () => {
     assert.equal(calls[0].init.method, 'POST');
   });
 });
+
+describe('allProgress', () => {
+  it('reads every book progress entry from /api/me and skips podcast episodes', async () => {
+    const { fetchImpl, calls } = scripted([
+      json({
+        id: 'u',
+        mediaProgress: [
+          { libraryItemId: 'book-1', currentTime: 1200, duration: 3600, isFinished: false, lastUpdate: 5000 },
+          { libraryItemId: 'book-2', currentTime: 3600, duration: 3600, isFinished: true, lastUpdate: 6000 },
+          { libraryItemId: 'pod-1', episodeId: 'ep-1', currentTime: 300, duration: 900, isFinished: false, lastUpdate: 7000 },
+        ],
+      }),
+    ]);
+    const client = createClient({
+      serverUrl: SERVER,
+      auth: { kind: 'apiKey', apiKey: 'k' },
+      fetch: fetchImpl,
+    });
+    const map = await client.allProgress();
+    assert.equal(calls[0].url, `${SERVER}/api/me`);
+    assert.equal(calls[0].init.method, 'GET');
+    assert.equal(map.size, 2);
+    assert.deepEqual(map.get('book-1'), {
+      currentTime: 1200,
+      duration: 3600,
+      isFinished: false,
+      lastUpdate: 5000,
+    });
+    assert.equal(map.get('book-2')?.isFinished, true);
+    assert.equal(map.has('pod-1'), false);
+  });
+});

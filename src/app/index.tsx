@@ -356,6 +356,7 @@ export default function LibraryScreen() {
     [sources, driveConnected],
   );
   const refreshCatalogue = useSources((s) => s.refreshCatalogue);
+  const syncProgress = useSources((s) => s.syncProgress);
   const refreshingSource = useSources((s) => s.refreshing);
   /*
    * A removed source leaves its id behind in the stored preference. Falling
@@ -363,6 +364,13 @@ export default function LibraryScreen() {
    */
   const activeSource = sources.find((s) => s.id === activeSourceId) ?? null;
   const onRemote = activeSourceId !== USB_SOURCE_ID && activeSource !== null;
+
+  // Pull bulk server progress quietly when opening/switching to a server
+  // library so shelf % badges stay in step with listening done elsewhere.
+  useEffect(() => {
+    if (!onRemote || !activeSource || activeSource.config.needsSignIn) return;
+    void syncProgress(activeSource.id);
+  }, [onRemote, activeSource, syncProgress]);
 
   /*
    * Every book opens on the Book screen, wherever it came from.

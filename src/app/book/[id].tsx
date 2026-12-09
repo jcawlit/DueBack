@@ -31,7 +31,7 @@ import { ChaptersTab } from '@/components/ChaptersTab';
 import { NotesTab } from '@/components/NotesTab';
 import { CharactersTab } from '@/components/CharactersTab';
 import { NoteCard, NoteText } from '@/components/NoteCard';
-import { ChevronLeft, PauseIcon, PlayIcon } from '@/components/icons';
+import { ChevronLeft, ChevronRight, PlayIcon } from '@/components/icons';
 import { CharacterSheet } from '@/components/CharacterSheet';
 import { BookDetailsSheet, type ScannedDetails } from '@/components/BookDetailsSheet';
 import type { BookOverride } from '@/lib/library/overrides';
@@ -105,7 +105,7 @@ type Secondary = {
  * wrong is said in the stamp above and the line inside it, not by taking
  * the control away and leaving a hole.
  */
-function PrimaryAction({ action, playing }: { action: Action; playing: boolean }) {
+function PrimaryAction({ action }: { action: Action }) {
   const live = !!action.onPress;
   return (
     <Pressable
@@ -131,11 +131,7 @@ function PrimaryAction({ action, playing }: { action: Action; playing: boolean }
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      {playing ? (
-        <PauseIcon size={18} fill={live ? color.ground : color.faint} />
-      ) : (
-        <PlayIcon size={18} fill={live ? color.ground : color.faint} />
-      )}
+      <PlayIcon size={18} fill={live ? color.ground : color.faint} />
       <Text
         style={{
           fontFamily: font.serif,
@@ -196,9 +192,12 @@ export default function BookScreen() {
    * would show the gap — and the engine's figure is the better answer anyway,
    * being where the listener actually is.
    */
+  const activeBookId = usePlayer((s) => s.bookId);
   const livePosition = usePlayer((s) => (book && s.bookId === book.id ? s.positionSec : null));
-  /** Playing *this* book: the disc shows pause rather than play. */
+  /** Playing *this* book right now. */
   const playingThis = usePlayer((s) => (book ? s.bookId === book.id && s.playing : false));
+  /** True while connecting a fresh Audiobookshelf stream. */
+  const [startingStream, setStartingStream] = useState(false);
 
   const [tab, setTab] = useState<BookTab>('notes');
   /** Whose notes the list is narrowed to, or null for the whole book. */
@@ -540,6 +539,8 @@ export default function BookScreen() {
     ? placeNow
     : `${book.chapters.length || 1} chapters · ${hoursMinutes(book.durationSec)}`;
 
+  const loadedInPlayer = activeBookId === book.id;
+
   const primary: Action = book.drmProtected
     ? {
         label: "Can't play — protected by DRM",
@@ -562,73 +563,95 @@ export default function BookScreen() {
             onPress: undefined,
             busy: `${copyPercent}%`,
           }
-        : out
+        : loadedInPlayer
           ? {
-              label: finished ? 'Listen again' : started ? 'Keep listening' : 'Start listening',
-              sentence: finished ? 'Listen again' : started ? 'Keep listening' : 'Start listening',
+              // Already open in the player (local or streaming): jump straight
+              // back without opening a duplicate streaming session.
+              label: playingThis ? 'Now playing — open player' : 'Open player',
+              sentence: playingThis ? 'Now playing' : 'Open player',
               context: placeLine,
               onPress: () => openPlayer(book.id),
             }
-          : libraryOnDevice && !remote
+          : out
             ? {
-                /*
-                 * The library is already on the phone, so there is nothing
-                 * to copy and nothing to wait for — just play it.
-                 *
-                 * `!remote` because this is about where the *drive's*
-                 * library lives. A book on a server is not in it, and has
-                 * no audio on the phone until it is downloaded: offering
-                 * Play for one sent the player at a book with no files.
-                 */
-                label: 'Play',
-                sentence: started ? 'Keep listening' : 'Start listening',
+                label: finished ? 'Listen again' : started ? 'Keep listening' : 'Start listening',
+                sentence: finished ? 'Listen again' : started ? 'Keep listening' : 'Start listening',
                 context: placeLine,
                 onPress: () => openPlayer(book.id),
               }
-            : onHold
+            : libraryOnDevice && !remote
               ? {
                   /*
-                   * On hold means three different things, and the screen used
-                   * to know about two. "It will start when the one ahead
-                   * finishes" was said whenever the drive was present — but a
-                   * set of holds bigger than the budget never starts any of
-                   * them, and describing that as a queue is how a listener
-                   * sits watching nothing happen. See `holdReason`.
+                   * The library is already on the phone, so there is nothing
+                   * to copy and nothing to wait for — just play it.
+                   *
+                   * `!remote` because this is about where the *drive's*
+                   * library lives. A book on a server is not in it, and has
+                   * no audio on the phone until it is downloaded: offering
+                   * Play for one sent the player at a book with no files.
                    */
-                  label: heldBecause === 'drive' ? 'Waiting for the drive' : 'In the queue',
-                  sentence: heldBecause === 'drive' ? 'Waiting for the drive' : 'In the queue',
-                  context:
-                    heldBecause === 'drive'
-                      ? 'It will copy as soon as the drive is connected'
-                      : heldBecause === 'wont-fit'
-                        ? "There isn't room for everything on hold. Return or cancel something and this one will start."
-                        : 'It will start when the one ahead finishes',
-                  onPress: undefined,
+                  label: 'Play',
+                  sentence: started ? 'Keep listening' : 'Start listening',
+                  context: placeLine,
+                  onPress: () => openPlayer(book.id),
                 }
-              : remote
+              : onHold
                 ? {
                     /*
-                     * Streaming is the way in for a book on a server.
-                     *
-                     * Downloading was, and it made the shelf feel like a
-                     * queue of chores: every book asked for a wait and a
-                     * few hundred megabytes before it would make a sound.
-                     * A server is on the network, and the thing you
-                     * usually want from it is to hear the book now.
-                     *
-                     * The download is still there, underneath, for the
-                     * listening you do without a network. It is the one
-                     * that needs saying out loud — "to phone" — because it
-                     * is the one that takes room.
+                     * On hold means three different things, and the screen used
+                     * to know about two. "It will start when the one ahead
+                     * finishes" was said whenever the drive was present — but a
+                     * set of holds bigger than the budget never starts any of
+                     * them, and describing that as a queue is how a listener
+                     * sits watching nothing happen. See `holdReason`.
                      */
-                    label: started ? 'Keep listening' : 'Start listening',
-                    sentence: started ? 'Keep listening' : 'Start listening',
-                    context: `Streams from ${sourceLabel} · ${placeLine}`,
-                    onPress: () => {
-                      void stream(book.id).then(() => openPlayer(book.id));
-                    },
+                    label: heldBecause === 'drive' ? 'Waiting for the drive' : 'In the queue',
+                    sentence: heldBecause === 'drive' ? 'Waiting for the drive' : 'In the queue',
+                    context:
+                      heldBecause === 'drive'
+                        ? 'It will copy as soon as the drive is connected'
+                        : heldBecause === 'wont-fit'
+                          ? "There isn't room for everything on hold. Return or cancel something and this one will start."
+                          : 'It will start when the one ahead finishes',
+                    onPress: undefined,
                   }
-                : {
+                : remote
+                  ? {
+                      /*
+                       * Streaming is the way in for a book on a server.
+                       *
+                       * Downloading was, and it made the shelf feel like a
+                       * queue of chores: every book asked for a wait and a
+                       * few hundred megabytes before it would make a sound.
+                       * A server is on the network, and the thing you
+                       * usually want from it is to hear the book now.
+                       *
+                       * The download is still there, underneath, for the
+                       * listening you do without a network. It is the one
+                       * that needs saying out loud — "to phone" — because it
+                       * is the one that takes room.
+                       */
+                      label: startingStream
+                        ? 'Starting stream'
+                        : started
+                          ? 'Keep listening'
+                          : 'Start listening',
+                      sentence: startingStream
+                        ? 'Starting…'
+                        : started
+                          ? 'Keep listening'
+                          : 'Start listening',
+                      context: `Streams from ${sourceLabel} · ${placeLine}`,
+                      onPress: startingStream
+                        ? undefined
+                        : () => {
+                            setStartingStream(true);
+                            void stream(book.id)
+                              .then(() => openPlayer(book.id))
+                              .finally(() => setStartingStream(false));
+                          },
+                    }
+                  : {
                     // The decision on this screen, so it wears the green.
                     tone: 'checkout',
                     label: driveConnected
@@ -736,6 +759,27 @@ export default function BookScreen() {
             Library
           </Text>
         </Pressable>
+
+        {loadedInPlayer ? (
+          <Pressable
+            onPress={() => openPlayer(book.id)}
+            accessibilityRole="button"
+            accessibilityLabel="Open player"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              minHeight: TOUCH,
+              paddingHorizontal: 8,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: font.mono, fontSize: 12, color: color.accent }}>
+              Player
+            </Text>
+            <ChevronRight stroke={color.accent} />
+          </Pressable>
+        ) : null}
       </View>
 
       <ScrollView
@@ -874,7 +918,7 @@ export default function BookScreen() {
             </View>
           </View>
 
-          <PrimaryAction action={primary} playing={playingThis} />
+          <PrimaryAction action={primary} />
 
           <View
             style={{

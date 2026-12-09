@@ -34,6 +34,8 @@ import { discardEmptySessions } from '@/db/listening';
 import { startAbsProgressSync } from '@/store/absProgress';
 import { useTheme } from '@/store/theme';
 import { useUi } from '@/store/ui';
+import { useSources } from '@/store/sources';
+import { USB_SOURCE_ID } from '@/db/sources';
 import { usePro } from '@/store/pro';
 
 /**
@@ -102,6 +104,10 @@ function LibraryBootstrap() {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') {
         void checkDrive();
+        const activeId = useUi.getState().activeSourceId;
+        if (activeId && activeId !== USB_SOURCE_ID) {
+          void useSources.getState().syncProgress(activeId);
+        }
         return;
       }
       /*

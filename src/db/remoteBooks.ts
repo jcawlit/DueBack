@@ -14,6 +14,8 @@
 
 import type { Chapter } from '@/data/types';
 import type { AbsCatalogueEntry, AbsDetail } from '@/lib/abs/map';
+import type { AbsProgress } from '@/lib/abs/client';
+import { chooseProgress } from '@/lib/abs/progress';
 import { getDb } from './schema';
 import { newUuid } from '@/lib/library/ids';
 
@@ -283,6 +285,65 @@ export async function adoptServerProgress(
     new Date(serverLastUpdateMs).toISOString(),
     bookId,
   );
+}
+
+/**
+ * Reconciles every book for a server source against the account's bulk
+ * `mediaProgress` map in one transaction. Returns how many books changed.
+ *
+ * Uses the same timestamp rule (`chooseProgress`) as single-book sync so a
+ * newer local position is never overwritten by an older server stamp.
+ */
+export async function adoptBulkServerProgress(
+  sourceId: string,
+  progressByRemoteId: Map<string, AbsProgress>,
+): Promise<number> {
+  if (progressByRemoteId.size === 0) return 0;
+  const db = await getDb();
+  let adopted = 0;
+
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const rows = await txn.getAllAsync<{
+      id: string;
+      remote_id: string;
+      progress_sec: number;
+      progress_updated_at: string | null;
+      finished_at: string | null;
+    }>(
+      `SELECT id, remote_id, progress_sec, progress_updated_at, finished_at
+         FROM books WHERE source_id = ? AND missing = 0`,
+      sourceId,
+    );
+
+    for (const row of rows) {
+      const server = progressByRemoteId.get(row.remote_id);
+      if (!server) continue;
+      const choice = chooseProgress(server, {
+        positionSec: row.progress_sec,
+        updatedAt: row.progress_updated_at,
+      });
+      if (choice.take !== 'server') continue;
+      const becomesFinished = server.isFinished && !row.finished_at;
+      if (choice.positionSec === row.progress_sec && !becomesFinished) continue;
+
+      const stamp = new Date(server.lastUpdate).toISOString();
+      await txn.runAsync(
+        `UPDATE books SET
+           progress_sec        = ?,
+           progress_updated_at = ?,
+           finished_at         = CASE WHEN ? = 1 THEN COALESCE(finished_at, ?) ELSE finished_at END
+         WHERE id = ?`,
+        choice.positionSec,
+        stamp,
+        server.isFinished ? 1 : 0,
+        stamp,
+        row.id,
+      );
+      adopted += 1;
+    }
+  });
+
+  return adopted;
 }
 
 /** What this phone last recorded for a book, for deciding which side wins. */
