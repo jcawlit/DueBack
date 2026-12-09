@@ -18,5 +18,6 @@ connect to your own Audiobookshelf server if you run one.
 ## More
 
 - [Read the privacy policy](PRIVACY.md)
+- [Read the terms of service](TERMS.md)
 - [View the project and source code](https://github.com/jcawlit/DueBack)
 - [Contact Due Back](mailto:duebackapp@gmail.com)
