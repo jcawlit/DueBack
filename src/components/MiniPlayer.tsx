@@ -239,7 +239,9 @@ export function MiniPlayer() {
       </View>
 
       <Pressable
-        onPress={() => router.navigate(`/player/${book.id}`)}
+        onPress={() =>
+          onLibrary ? router.push(`/player/${book.id}`) : router.replace(`/player/${book.id}`)
+        }
         /*
          * Shuts the bar down to its play button. It used to **close**
          * playback outright — release the engine, forget the book — which is

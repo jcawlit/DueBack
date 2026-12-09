@@ -177,7 +177,7 @@ export default function ScanReportScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.dismissTo('/') : router.replace('/'))}
           accessibilityRole="button"
           accessibilityLabel="Back"
           style={({ pressed }) => ({

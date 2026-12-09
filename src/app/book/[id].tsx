@@ -395,7 +395,7 @@ export default function BookScreen() {
    * the mini player, and pushing a second copy of it onto the stack is how
    * going back starts bouncing between two screens instead of leaving.
    */
-  const openPlayer = (id: string) => router.navigate(`/player/${id}`);
+  const openPlayer = (id: string) => router.replace(`/player/${id}`);
 
   /**
    * The one action that matters, whatever state the book is in. A book that is
@@ -455,7 +455,7 @@ export default function BookScreen() {
 
   /** Opens the player and lands on a second — a note's time chip. */
   const playFrom = (sec: number) => {
-    router.navigate(`/player/${book.id}`);
+    router.replace(`/player/${book.id}`);
     void usePlayer.getState().openAt(book.id, sec);
   };
 
@@ -742,7 +742,7 @@ export default function BookScreen() {
            * player rather than from here — going back landed on the
            * player again, and the two bounced off each other.
            */
-          onPress={() => router.navigate('/')}
+          onPress={() => (router.canGoBack() ? router.dismissTo('/') : router.replace('/'))}
           accessibilityRole="button"
           accessibilityLabel="Back to the library"
           style={({ pressed }) => ({
@@ -1086,7 +1086,7 @@ export default function BookScreen() {
                   live. Kept off this screen and one tap away from it.
                 */}
                 <Pressable
-                  onPress={() => router.push(`/abs/${book.id}`)}
+                  onPress={() => router.replace(`/abs/${book.id}`)}
                   accessibilityRole="button"
                   accessibilityLabel="Server details for this book"
                   style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, paddingVertical: 4 })}

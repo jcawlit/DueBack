@@ -139,7 +139,7 @@ export default function StatsScreen() {
     <View style={{ flex: 1, backgroundColor: color.ground, paddingTop: insets.top }}>
       <View style={{ paddingTop: 14, paddingHorizontal: space.xl, paddingBottom: space.sm }}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.dismissTo('/') : router.replace('/'))}
           accessibilityRole="button"
           accessibilityLabel="Back"
           hitSlop={10}

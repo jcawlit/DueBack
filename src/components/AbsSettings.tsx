@@ -467,7 +467,8 @@ function SourcePanel({ source }: { source: Source }) {
 
   const openInLibrary = () => {
     setActiveSourceId(source.id);
-    router.back();
+    if (router.canGoBack()) router.dismissTo('/');
+    else router.replace('/');
   };
 
   /** What the last catalogue read did, in one line. */

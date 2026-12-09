@@ -239,7 +239,7 @@ export default function PlayerScreen() {
           playing, and tapping it opens the book as well.
         */}
         <Pressable
-          onPress={() => router.navigate('/')}
+          onPress={() => (router.canGoBack() ? router.dismissTo('/') : router.replace('/'))}
           accessibilityRole="button"
           accessibilityLabel="Back to the library"
           style={({ pressed }) => ({
@@ -258,7 +258,7 @@ export default function PlayerScreen() {
         </Pressable>
 
         <Pressable
-          onPress={() => router.navigate(`/book/${book.id}`)}
+          onPress={() => router.replace(`/book/${book.id}`)}
           accessibilityRole="button"
           accessibilityLabel={`Open ${book.title}`}
           style={({ pressed }) => ({
@@ -285,11 +285,11 @@ export default function PlayerScreen() {
 
         <Pressable
           /*
-           * `navigate`, not `push`. Push stacks a second copy of the book
-           * on top of the player, so going back from it returns to the
-           * player and the two trap each other.
+           * `replace`, never `push`: screens stay flat directly above the
+           * Library so bouncing between Player and Book never builds a stack,
+           * and a single back swipe always lands back on the shelves.
            */
-          onPress={() => router.navigate(`/book/${book.id}`)}
+          onPress={() => router.replace(`/book/${book.id}`)}
           accessibilityRole="button"
           accessibilityLabel="Open book details, notes and chapters"
           style={({ pressed }) => ({

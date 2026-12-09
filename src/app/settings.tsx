@@ -317,7 +317,7 @@ export default function SettingsScreen() {
         }}
       >
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.dismissTo('/') : router.replace('/'))}
           accessibilityRole="button"
           accessibilityLabel="Back to the library"
           style={({ pressed }) => ({
@@ -355,11 +355,7 @@ export default function SettingsScreen() {
         <View style={{ gap: space.sm }}>
           <Pressable
             onLongPress={() => {
-              if (!UNLOCK_AVAILABLE) return;
-              if (pro) {
-                void relock();
-                return;
-              }
+              if (!UNLOCK_AVAILABLE || pro) return;
               setUnlockRefused(false);
               setUnlocking(true);
             }}
@@ -405,12 +401,8 @@ export default function SettingsScreen() {
             }
             onPress={pro ? undefined : () => openProSheet('settings')}
             onLongPress={
-              UNLOCK_AVAILABLE
+              !pro && UNLOCK_AVAILABLE
                 ? () => {
-                    if (pro) {
-                      void relock();
-                      return;
-                    }
                     setUnlockRefused(false);
                     setUnlocking(true);
                   }
@@ -742,7 +734,7 @@ export default function SettingsScreen() {
           <Row
             label="Listening statistics"
             detail="Hours, streaks, and what you have spent them on"
-            onPress={() => router.push('/stats')}
+            onPress={() => router.replace('/stats')}
           />
         </View>
 
@@ -763,7 +755,7 @@ export default function SettingsScreen() {
           <Row
             label="Scan report"
             detail="Every book, its parts, timings and warnings"
-            onPress={() => router.push('/dev/metadata')}
+            onPress={() => router.replace('/dev/metadata')}
           />
           <Row
             label="Privacy policy"

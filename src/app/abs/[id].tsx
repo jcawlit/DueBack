@@ -233,7 +233,7 @@ export default function AbsBookScreen() {
         <Pressable
           // This is reached from the book, not from the library, and said
           // the wrong thing about where it goes.
-          onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))}
+          onPress={() => (router.canGoBack() ? router.dismissTo('/') : router.replace('/'))}
           accessibilityRole="button"
           accessibilityLabel="Back to the book"
           style={({ pressed }) => ({
@@ -421,7 +421,7 @@ export default function AbsBookScreen() {
             budget and does not check the book out, and it should not be
             offered beside "Download" until it has been used in anger.
           */}
-          <Act label="Open the book" onPress={() => router.navigate(`/book/${book.id}`)} tone="accent" />
+          <Act label="Open the book" onPress={() => router.replace(`/book/${book.id}`)} tone="accent" />
 
           {!out ? (
             <>
@@ -430,7 +430,7 @@ export default function AbsBookScreen() {
                 onPress={() => {
                   setStreamBusy(true);
                   void stream(book.id)
-                    .then(() => router.navigate(`/player/${book.id}`))
+                    .then(() => router.replace(`/player/${book.id}`))
                     .finally(() => setStreamBusy(false));
                 }}
                 disabled={streamBusy}
