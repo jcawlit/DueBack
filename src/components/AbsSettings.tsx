@@ -59,31 +59,59 @@ function Field({
   secure?: boolean;
   keyboard?: 'url' | 'default';
 }) {
+  const [revealed, setRevealed] = useState(false);
+
   return (
     <View style={{ gap: 4 }}>
       <Label>{label}</Label>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={color.faint}
-        secureTextEntry={secure}
-        accessibilityLabel={label}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType={keyboard === 'url' ? 'url' : 'default'}
+      <View
         style={{
+          flexDirection: 'row',
+          alignItems: 'center',
           minHeight: TOUCH,
-          paddingHorizontal: space.md,
-          paddingVertical: 8,
           borderWidth: 1,
           borderColor: color.line,
           borderRadius: radius.button,
-          fontFamily: font.mono,
-          fontSize: 13,
-          color: color.paper,
         }}
-      />
+      >
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={color.faint}
+          secureTextEntry={secure && !revealed}
+          accessibilityLabel={label}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType={keyboard === 'url' ? 'url' : 'default'}
+          style={{
+            flex: 1,
+            minHeight: TOUCH,
+            paddingHorizontal: space.md,
+            paddingVertical: 8,
+            fontFamily: font.mono,
+            fontSize: 13,
+            color: color.paper,
+          }}
+        />
+        {secure ? (
+          <Pressable
+            onPress={() => setRevealed((r) => !r)}
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+            style={({ pressed }) => ({
+              minHeight: TOUCH,
+              paddingHorizontal: space.md,
+              justifyContent: 'center',
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: font.mono, fontSize: 11, color: color.accent }}>
+              {revealed ? 'Hide' : 'Show'}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }

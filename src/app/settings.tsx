@@ -355,7 +355,11 @@ export default function SettingsScreen() {
         <View style={{ gap: space.sm }}>
           <Pressable
             onLongPress={() => {
-              if (!UNLOCK_AVAILABLE || pro) return;
+              if (!UNLOCK_AVAILABLE) return;
+              if (pro) {
+                void relock();
+                return;
+              }
               setUnlockRefused(false);
               setUnlocking(true);
             }}
@@ -401,8 +405,12 @@ export default function SettingsScreen() {
             }
             onPress={pro ? undefined : () => openProSheet('settings')}
             onLongPress={
-              !pro && UNLOCK_AVAILABLE
+              UNLOCK_AVAILABLE
                 ? () => {
+                    if (pro) {
+                      void relock();
+                      return;
+                    }
                     setUnlockRefused(false);
                     setUnlocking(true);
                   }
@@ -509,6 +517,8 @@ export default function SettingsScreen() {
             disabled={running}
           />
         </View>
+
+        <AbsSettingsSection />
 
         <View style={{ gap: space.sm }}>
           <Text style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.faint }}>
@@ -724,8 +734,6 @@ export default function SettingsScreen() {
             onPress={() => setBackupEnabled(!backupEnabled)}
           />
         </View>
-
-        <AbsSettingsSection />
 
         <View style={{ gap: space.sm }}>
           <Text style={{ fontFamily: font.mono, fontSize: 10, letterSpacing: 1, color: color.faint }}>
