@@ -777,7 +777,7 @@ export default function LibraryScreen() {
           connected={driveConnected}
           onCheckDrive={recheckDrive}
           checking={checkingDrive || !!refreshingSource[activeSourceId]}
-          onOpenSettings={libraryRoot ? () => router.push('/settings') : undefined}
+          onOpenSettings={() => router.push('/settings')}
           sources={switchable}
           activeSourceId={activeSourceId}
           onSelectSource={handleSelectSource}

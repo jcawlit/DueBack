@@ -13,6 +13,7 @@
 
 import { useState } from 'react';
 import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, KeyboardProvider } from 'react-native-keyboard-controller';
 import { color, font, radius, shadow, space, TOUCH } from '@/theme/tokens';
 
@@ -77,8 +78,10 @@ export function ShelfNameSheet({
     onSave(trimmed);
   };
 
+  const insets = useSafeAreaInsets();
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={close}>
       {/*
         The sheet rides the keyboard rather than hiding under it.
 
@@ -97,6 +100,7 @@ export function ShelfNameSheet({
             backgroundColor: color.scrim,
             justifyContent: 'flex-end',
             padding: space.xl,
+            paddingBottom: Math.max(space.xl, insets.bottom + space.md),
           }}
         >
         <KeyboardAvoidingView behavior="padding">
@@ -124,7 +128,7 @@ export function ShelfNameSheet({
             onChangeText={setDraft}
             autoFocus
             placeholder="Re-reads"
-            placeholderTextColor="#9a876a"
+            placeholderTextColor={color.inkOnPaperFaint}
             returnKeyType="done"
             onSubmitEditing={save}
             accessibilityLabel="Shelf name"

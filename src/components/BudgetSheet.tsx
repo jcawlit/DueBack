@@ -15,6 +15,7 @@
 
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, font, radius, shadow, space, TOUCH } from '@/theme/tokens';
 import { bytes as formatBytes } from '@/lib/format';
 import {
@@ -124,9 +125,10 @@ export function BudgetSheet({
   const draftBytes = gbToBytes(draftGB);
   const belowCommitted = draftBytes < committedBytes;
   const beyondPhone = draftBytes > availableBytes + committedBytes;
+  const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={cancel}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={cancel}>
       <Pressable
         onPress={cancel}
         accessibilityLabel="Dismiss"
@@ -135,6 +137,7 @@ export function BudgetSheet({
           backgroundColor: color.scrim,
           justifyContent: 'flex-end',
           padding: space.xl,
+          paddingBottom: Math.max(space.xl, insets.bottom + space.md),
         }}
       >
         {/* Stop taps inside the card from dismissing it. */}

@@ -214,7 +214,12 @@ export const useSources = create<SourcesState>((set, get) => ({
    * finishes would be the wrong trade every time.
    */
   refreshCatalogue: async (sourceId) => {
-    if (get().refreshing[sourceId]) return false;
+    if (get().refreshing[sourceId]) {
+      // A library switch or manual "Check again" while an earlier pass is still
+      // pulling covers must not be dropped silently — queue one follow-up pass.
+      pendingRefresh.add(sourceId);
+      return false;
+    }
     const source = await getSource(sourceId);
     if (!source || source.kind !== 'abs') return false;
 
@@ -241,10 +246,12 @@ export const useSources = create<SourcesState>((set, get) => ({
         bookCounts: { ...s.bookCounts, [sourceId]: change.total },
         lastRefresh: { ...s.lastRefresh, [sourceId]: { at: lastSeenAt, change } },
       }));
-      // The shelves can show the books now; covers arrive after this.
+      // The shelves can show the books now; covers arrive in batches behind them.
       await onCatalogueChanged?.();
 
-      await pullCovers(client, sourceId);
+      await pullCovers(client, sourceId, {
+        onBatch: () => onCatalogueChanged?.(),
+      });
       await onCatalogueChanged?.();
       return true;
     } catch (error) {
@@ -259,6 +266,9 @@ export const useSources = create<SourcesState>((set, get) => ({
       return false;
     } finally {
       set((s) => ({ refreshing: { ...s.refreshing, [sourceId]: false } }));
+      if (pendingRefresh.delete(sourceId)) {
+        void get().refreshCatalogue(sourceId);
+      }
     }
   },
 
@@ -286,6 +296,9 @@ export const useSources = create<SourcesState>((set, get) => ({
     });
   },
 }));
+
+/** Sources that asked for another refresh while one was already running. */
+const pendingRefresh = new Set<string>();
 
 /**
  * How this store tells the library store that the books have changed.

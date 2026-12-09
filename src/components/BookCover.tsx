@@ -8,12 +8,12 @@
  *   corner tab → the same move, but visible
  */
 
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { Book } from '@/data/types';
 import { isCheckedOut, isInProgress, progressFraction } from '@/data/types';
 import { bytes, hoursMinutes } from '@/lib/format';
 import { leanFor } from '@/lib/shelves';
-import { TOUCH, color, shadow } from '@/theme/tokens';
+import { TOUCH, color, font, radius, shadow } from '@/theme/tokens';
 import { CoverFace, type CoverSize, coverDimensions } from './CoverFace';
 import {
   CopyOverlay,
@@ -76,6 +76,11 @@ export function BookCover({
   const origin = size === 'book' || size === 'player' ? 'center' : 'bottom left';
   const copying = book.local.status === 'copying';
   const elevation = size === 'shelf' ? 6 : size === 'tray' ? 5 : 20;
+  const showShelfProgress =
+    size === 'shelf' && !copying && !book.drmProtected && isInProgress(book);
+  const shelfProgressPct = showShelfProgress
+    ? Math.max(1, Math.min(99, Math.round(progressFraction(book) * 100)))
+    : 0;
 
   const label = [
     book.title,
@@ -92,7 +97,7 @@ export function BookCover({
     // The stamp is decorative to a screen reader unless the fact is spoken.
     book.drmProtected ? "protected by DRM, can't be played" : '',
     book.finishedAt ? 'finished' : '',
-    showSpineProgress && !book.finishedAt && book.progressSec > 0
+    (showSpineProgress || showShelfProgress) && !book.finishedAt && book.progressSec > 0
       ? `${Math.round(progressFraction(book) * 100)}% through`
       : '',
   ]
@@ -131,6 +136,55 @@ export function BookCover({
                 }}
               />
             </View>
+          ) : null}
+          {showShelfProgress ? (
+            <>
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 3,
+                  backgroundColor: color.troughDeep,
+                  borderBottomLeftRadius: radius.cover,
+                  borderBottomRightRadius: 3,
+                  overflow: 'hidden',
+                }}
+              >
+                <View
+                  style={{
+                    width: `${shelfProgressPct}%`,
+                    height: '100%',
+                    backgroundColor: color.accent,
+                  }}
+                />
+              </View>
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: 6,
+                  bottom: 6,
+                  backgroundColor: color.coverScrim,
+                  paddingHorizontal: 4,
+                  paddingVertical: 1,
+                  borderRadius: radius.tag,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: font.monoMedium,
+                    fontSize: 9,
+                    lineHeight: 11,
+                    color: color.paper,
+                  }}
+                >
+                  {shelfProgressPct}%
+                </Text>
+              </View>
+            </>
           ) : null}
           {book.drmProtected ? (
             <View

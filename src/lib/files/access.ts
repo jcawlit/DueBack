@@ -18,7 +18,7 @@ import {
 } from '@/lib/metadata';
 import { isJunkFile, type ScannedFile } from '@/lib/library/grouping';
 import { safDisplayName } from './safNames';
-import { shouldSweep } from './coverNames';
+import { isImageBytes, shouldSweep } from './coverNames';
 
 /** What a walk of the library root found. */
 export type TreeListing = {
@@ -427,6 +427,31 @@ export async function writeCoverBytes(
 
 export function coverUri(fileName: string): string {
   return new File(coversDirectory(), fileName).uri;
+}
+
+/**
+ * True when a cached thumbnail exists on disk, is non-empty, and begins with
+ * real raster image bytes. Lets a server refresh re-fetch covers that were
+ * deleted, truncated, or poisoned by an earlier non-image response.
+ */
+export function hasValidCoverFile(fileName: string): boolean {
+  try {
+    const file = new File(coversDirectory(), fileName);
+    if (!file.exists || (file.size ?? 0) < 12) return false;
+    const handle = file.open(FileMode.ReadOnly);
+    try {
+      const head = handle.readBytes(12);
+      return isImageBytes(head);
+    } finally {
+      try {
+        handle.close();
+      } catch {
+        // Nothing to do.
+      }
+    }
+  } catch {
+    return false;
+  }
 }
 
 export { isSupportedAudio, isUnsupportedAudio, isDrmContainer };

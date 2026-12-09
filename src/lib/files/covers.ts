@@ -9,7 +9,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
 import { coverUri, deleteCover, deleteCoversFor, writeCoverBytes } from './access';
-import { coverName } from './coverNames';
+import { coverName, isImageBytes } from './coverNames';
 
 /** Long side of the stored thumbnail, in pixels. */
 export const THUMBNAIL_SIZE = 400;
@@ -82,6 +82,8 @@ export async function storeCover(
   raw: Uint8Array,
   source: Exclude<CoverSource, 'none'>,
 ): Promise<StoredCover | null> {
+  if (!isImageBytes(raw)) return null;
+
   // The scratch file needs a real extension: Android's image decoder can refuse
   // a file whose name tells it nothing, which silently loses the artwork. Its
   // name deliberately does not begin with the book's id, so that sweeping a

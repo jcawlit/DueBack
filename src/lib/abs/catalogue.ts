@@ -7,17 +7,26 @@
  * at an empty library while they happen.
  */
 
-import type { AbsClient } from './client';
+import { AbsError, type AbsClient } from './client';
 import { catalogueEntries, detailFrom, type AbsDetail } from './map';
+import { hasValidCoverFile } from '@/lib/files/access';
+import { isImageBytes } from '@/lib/files/coverNames';
 import { storeCover } from '@/lib/files/covers';
 import {
   loadRemoteDetail,
-  remoteBooksNeedingCovers,
+  remoteBooksForCovers,
   saveRemoteDetail,
   setRemoteCover,
   upsertCatalogue,
   type CatalogueChange,
 } from '@/db/remoteBooks';
+
+/** How many covers to store before notifying the shelves to repaint. */
+const COVER_BATCH_SIZE = 6;
+/** Brief pause before one retry when a cover fetch fails on first try. */
+const COVER_RETRY_MS = 350;
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
  * Reads every page, then writes once.
@@ -37,7 +46,27 @@ export async function pullCatalogue(
 }
 
 /**
- * Fetches the covers that are missing, one at a time.
+ * Fetches one cover, retrying once on a transient error or non-image reply.
+ *
+ * A server that just finished scanning a library, or a reverse proxy under
+ * brief load, occasionally drops one request or answers with a placeholder.
+ * One short retry catches that without slowing down genuine 404s.
+ */
+async function fetchCoverBytes(client: AbsClient, remoteId: string): Promise<Uint8Array | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const bytes = await client.cover(remoteId);
+      if (isImageBytes(bytes)) return bytes;
+    } catch (error) {
+      if (attempt === 1 || (error instanceof AbsError && error.status === 404)) throw error;
+    }
+    if (attempt === 0) await pause(COVER_RETRY_MS);
+  }
+  return null;
+}
+
+/**
+ * Fetches the covers that are missing or unreadable on disk, one at a time.
  *
  * Serial rather than parallel: this is a home server on a phone's wifi, and
  * two hundred simultaneous image requests is a denial of service against the
@@ -50,32 +79,38 @@ export async function pullCatalogue(
 export async function pullCovers(
   client: AbsClient,
   sourceId: string,
-  options: { limit?: number; onProgress?: (done: number, total: number) => void } = {},
+  options: {
+    limit?: number;
+    onProgress?: (done: number, total: number) => void;
+    onBatch?: () => Promise<void> | void;
+  } = {},
 ): Promise<{ fetched: number; failed: number }> {
-  const wanted = await remoteBooksNeedingCovers(sourceId);
+  const candidates = await remoteBooksForCovers(sourceId);
+  const wanted = candidates.filter(
+    (book) => !book.cover_file || !hasValidCoverFile(book.cover_file),
+  );
   const todo = options.limit ? wanted.slice(0, options.limit) : wanted;
   let fetched = 0;
   let failed = 0;
+  let sinceBatch = 0;
 
   for (const [i, book] of todo.entries()) {
     try {
-      /*
-       * A book the server has no artwork for answers 404, which arrives
-       * here as a throw and is counted as a miss — so there is no need to
-       * second-guess the bytes by size. An earlier version refused anything
-       * under 512 bytes as "too small to be real" and threw away a
-       * perfectly good cover: the server re-encodes to WebP, and a plain
-       * one compresses to a few hundred bytes.
-       */
-      const bytes = await client.cover(book.remote_id);
-      if (bytes.length === 0) {
+      const bytes = await fetchCoverBytes(client, book.remote_id);
+      if (!bytes) {
         failed += 1;
+        options.onProgress?.(i + 1, todo.length);
         continue;
       }
       const stored = await storeCover(book.id, bytes, 'remote');
       if (stored) {
         await setRemoteCover(book.id, stored.fileName);
         fetched += 1;
+        sinceBatch += 1;
+        if (sinceBatch >= COVER_BATCH_SIZE) {
+          sinceBatch = 0;
+          await options.onBatch?.();
+        }
       } else {
         failed += 1;
       }

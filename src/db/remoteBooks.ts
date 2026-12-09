@@ -126,7 +126,10 @@ export async function upsertCatalogue(
            last_scanned_at   = ?,
            -- The cached detail described the previous version of this book.
            remote_detail     = NULL,
-           remote_detail_at  = NULL
+           remote_detail_at  = NULL,
+           -- If the server updated the book (for instance after adding cover
+           -- artwork), re-fetch its remote cover on the pass that follows.
+           cover_file        = CASE WHEN cover_source = 'remote' THEN NULL ELSE cover_file END
          WHERE id = ?`,
         entry.relPath,
         entry.title,
@@ -242,13 +245,13 @@ export async function setRemoteCover(bookId: string, fileName: string): Promise<
   );
 }
 
-/** Books from a source that have no cover cached yet. */
-export async function remoteBooksNeedingCovers(
+/** Books from a source that are present, with whatever cover file they point at. */
+export async function remoteBooksForCovers(
   sourceId: string,
-): Promise<{ id: string; remote_id: string }[]> {
+): Promise<{ id: string; remote_id: string; cover_file: string | null }[]> {
   const db = await getDb();
-  return db.getAllAsync<{ id: string; remote_id: string }>(
-    'SELECT id, remote_id FROM books WHERE source_id = ? AND cover_file IS NULL AND missing = 0',
+  return db.getAllAsync<{ id: string; remote_id: string; cover_file: string | null }>(
+    'SELECT id, remote_id, cover_file FROM books WHERE source_id = ? AND missing = 0',
     sourceId,
   );
 }

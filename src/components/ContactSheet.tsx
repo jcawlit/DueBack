@@ -14,6 +14,7 @@
 
 import { useState } from 'react';
 import { Linking, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAvoidingView, KeyboardProvider } from 'react-native-keyboard-controller';
 import Constants from 'expo-constants';
 import { color, font, radius, shadow, space, TOUCH } from '@/theme/tokens';
@@ -85,8 +86,10 @@ export function ContactSheet({
     );
   };
 
+  const insets = useSafeAreaInsets();
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={close}>
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
         <Pressable
           onPress={close}
@@ -96,6 +99,7 @@ export function ContactSheet({
             backgroundColor: color.scrim,
             justifyContent: 'flex-end',
             padding: space.xl,
+            paddingBottom: Math.max(space.xl, insets.bottom + space.md),
           }}
         >
           <KeyboardAvoidingView behavior="padding">
@@ -160,7 +164,7 @@ export function ContactSheet({
                 onChangeText={setMessage}
                 multiline
                 placeholder={chosen.placeholder}
-                placeholderTextColor="#9a876a"
+                placeholderTextColor={color.inkOnPaperFaint}
                 accessibilityLabel="Your message"
                 style={{
                   fontFamily: font.sans,

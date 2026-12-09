@@ -5,6 +5,7 @@
  */
 
 import { Modal, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { color, font, radius, shadow, space, TOUCH } from '@/theme/tokens';
 
 type Props = {
@@ -28,8 +29,9 @@ export function ConfirmSheet({
   onConfirm,
   onCancel,
 }: Props) {
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={onCancel}>
       <Pressable
         onPress={onCancel}
         accessibilityLabel="Dismiss"
@@ -38,6 +40,7 @@ export function ConfirmSheet({
           backgroundColor: color.scrim,
           justifyContent: 'flex-end',
           padding: space.xl,
+          paddingBottom: Math.max(space.xl, insets.bottom + space.md),
         }}
       >
         {/* Stop taps inside the card from dismissing it. */}

@@ -14,6 +14,7 @@ import { router } from 'expo-router';
 import { AbsError, isCleartextToPublicHost, type AbsLibrary } from '@/lib/abs/client';
 import { describeAbsError, describeServerVersion } from '@/lib/abs/errors';
 import { useSources, type ConnectForm, type TestResult } from '@/store/sources';
+import { useLibrary } from '@/store/library';
 import { useUi } from '@/store/ui';
 import type { Source } from '@/db/sources';
 import { relativeTime } from '@/lib/format';
@@ -194,6 +195,11 @@ function ConnectPanel({ onDone }: { onDone: () => void }) {
         if (tested.libraries.length === 1) {
           await pickLibrary(source.id, tested.libraries[0]);
           void refreshCatalogue(source.id);
+        }
+        // If no local library folder has been set yet, make the server the
+        // active library so pressing Back lands straight on its shelves.
+        if (!useLibrary.getState().libraryRoot) {
+          useUi.getState().setActiveSourceId(source.id);
         }
         setForm(EMPTY);
         setTested(null);

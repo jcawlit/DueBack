@@ -17,6 +17,8 @@ import {
 import { holdReason } from '@/lib/library/budget';
 import { useSources } from '@/store/sources';
 import { fetchDetail } from '@/lib/abs/catalogue';
+import { reconcile } from '@/lib/abs/sync';
+import { adoptServerProgress, remotePlace } from '@/db/remoteBooks';
 import { usePlayer } from '@/store/player';
 import { duplicatesOf, folderLabel } from '@/lib/library/duplicates';
 import { bytes, hoursClock, hoursMinutes, hoursLeft, relativeTime, stampDate } from '@/lib/format';
@@ -286,16 +288,37 @@ export default function BookScreen() {
     let alive = true;
     void (async () => {
       const client = await useSources.getState().clientFor(bookSourceId).catch(() => null);
-      const result = await fetchDetail(client, bookRowId, bookRemoteId).catch(() => null);
-      if (!alive || !result) return;
-      setServerNote(
-        result.cached
-          ? `Chapters as the server last gave them${result.cachedAt ? `, ${relativeTime(result.cachedAt)}` : ''}.`
-          : null,
-      );
-      // The chapters are written to the database, so the screen has to
-      // re-read to see them.
-      if (!result.cached) await refresh();
+      const [result, adopted] = await Promise.all([
+        fetchDetail(client, bookRowId, bookRemoteId).catch(() => null),
+        (async () => {
+          if (!client) return false;
+          const place = await remotePlace(bookRowId).catch(() => null);
+          if (!place) return false;
+          const decision = await reconcile(client, bookRemoteId, {
+            positionSec: place.positionSec,
+            updatedAt: place.updatedAt,
+          }).catch(() => null);
+          if (!decision || decision.outcome !== 'adopted') return false;
+          await adoptServerProgress(
+            bookRowId,
+            decision.positionSec,
+            decision.serverLastUpdate,
+            decision.isFinished,
+          );
+          return true;
+        })(),
+      ]);
+      if (!alive) return;
+      if (result) {
+        setServerNote(
+          result.cached
+            ? `Chapters as the server last gave them${result.cachedAt ? `, ${relativeTime(result.cachedAt)}` : ''}.`
+            : null,
+        );
+      }
+      // Fresh chapters or newer server progress were written to the database,
+      // so the screen (and shelf badges behind it) re-read to show them.
+      if ((result && !result.cached) || adopted) await refresh();
     })();
     return () => {
       alive = false;

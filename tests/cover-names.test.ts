@@ -12,6 +12,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   coverName,
+  isImageBytes,
   isUserCover,
   shouldSweep,
   USER_COVER_MARK,
@@ -83,5 +84,29 @@ describe('sweeping a book’s old covers', () => {
     assert.equal(USER_COVER_MARK, '.user.');
     assert.ok(coverName(book, 't', true).includes(USER_COVER_MARK));
     assert.ok(!coverName(book, 't', false).includes(USER_COVER_MARK));
+  });
+});
+
+describe('recognising real image bytes', () => {
+  it('accepts JPEG, PNG, WebP and GIF signatures', () => {
+    assert.equal(isImageBytes(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), true);
+    assert.equal(
+      isImageBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])),
+      true,
+    );
+    assert.equal(
+      isImageBytes(
+        new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50]),
+      ),
+      true,
+    );
+    assert.equal(isImageBytes(new TextEncoder().encode('GIF89a...')), true);
+  });
+
+  it('rejects empty bodies, HTML error pages, SVG placeholders and JSON', () => {
+    assert.equal(isImageBytes(new Uint8Array([])), false);
+    assert.equal(isImageBytes(new TextEncoder().encode('<!DOCTYPE html><html>')), false);
+    assert.equal(isImageBytes(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg">')), false);
+    assert.equal(isImageBytes(new TextEncoder().encode('{"error":"not found"}')), false);
   });
 });

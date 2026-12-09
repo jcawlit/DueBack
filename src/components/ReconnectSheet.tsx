@@ -31,7 +31,7 @@ export function ReconnectSheet({
   const many = question.candidates.length > 1;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => onAnswer(null)}>
+    <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={() => onAnswer(null)}>
       <View
         style={{
           flex: 1,

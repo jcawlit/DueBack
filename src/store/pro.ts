@@ -82,8 +82,10 @@ type ProState = {
   openSheet: (from: string) => void;
   closeSheet: () => void;
 
-  /** True while a purchase or restore is in flight. */
+  /** True while a purchase is in flight. */
   buying: boolean;
+  /** True while "Already bought it" is checking Google Play. */
+  restoring: boolean;
   /**
    * Why Pro cannot be bought right now, or null when it can.
    *
@@ -273,6 +275,7 @@ export const usePro = create<ProState>((set) => ({
   closeSheet: () => set({ sheetOpen: false, restoreNotice: null }),
 
   buying: false,
+  restoring: false,
   /*
    * Starts non-null and becomes null once Play has quoted a price. Until
    * then there is nothing to buy as far as this phone knows, and a button
@@ -314,7 +317,8 @@ export const usePro = create<ProState>((set) => ({
    * sets `buying` and the listener is what clears it.
    */
   buy: async () => {
-    if (usePro.getState().buying) return;
+    const state = usePro.getState();
+    if (state.buying || state.restoring) return;
     set({ buying: true, restoreNotice: null });
 
     const asked = await startPurchase();
@@ -335,16 +339,27 @@ export const usePro = create<ProState>((set) => ({
   },
 
   restore: async () => {
-    if (usePro.getState().buying) return;
-    set({ buying: true, restoreNotice: null });
+    const state = usePro.getState();
+    if (state.buying || state.restoring) return;
+    set({ restoring: true, restoreNotice: null });
 
     const answer = await askStore();
-    set({ buying: false });
+    set({ restoring: false });
 
     if (answer.kind === 'unreachable') {
       usePro.getState().couldNotAsk(answer.why);
       set({ restoreNotice: RESTORE_UNREACHABLE });
       return;
+    }
+    if (usePro.getState().unavailableReason === STORE_UNAVAILABLE) {
+      void proPrice().then((nextPrice) => {
+        if (!nextPrice) return;
+        usePro.setState((s) =>
+          s.unavailableReason === PAYMENT_PENDING
+            ? { price: nextPrice }
+            : { price: nextPrice, unavailableReason: null },
+        );
+      });
     }
     /*
      * Unlike the startup sync, a `does-not-own` here is acted on: somebody

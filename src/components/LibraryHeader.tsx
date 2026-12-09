@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { SORT_LABELS, type SortMode } from '@/data/types';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FitText } from './FitText';
 import { color, font, radius, shadow, space, TOUCH } from '@/theme/tokens';
 import { ChevronDown, DriveIcon, RefreshIcon, SearchIcon } from './icons';
@@ -372,6 +373,7 @@ export function SortPicker({
   onChange: (next: SortMode) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
   const entitlement = usePro((s) => s.entitlement);
   const openProSheet = usePro((s) => s.openSheet);
 
@@ -418,7 +420,7 @@ export function SortPicker({
         <ChevronDown size={13} stroke={color.accent} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable
           onPress={() => setOpen(false)}
           accessibilityLabel="Dismiss"
@@ -427,6 +429,7 @@ export function SortPicker({
             backgroundColor: color.scrim,
             justifyContent: 'flex-end',
             padding: space.xl,
+            paddingBottom: Math.max(space.xl, insets.bottom + space.md),
           }}
         >
           <Pressable
